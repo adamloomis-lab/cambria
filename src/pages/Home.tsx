@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react'
 import { Link } from 'wouter'
-import { Phone, CalendarHeart } from 'lucide-react'
+import { Phone, CalendarHeart, MapPin } from 'lucide-react'
 import { company, nyeDinner, aboutParagraphs, featurePillars, featuredShowcase, barHighlights } from '../data/site'
 import HeroSlideshow from '../components/HeroSlideshow'
 import Button from '../components/Button'
@@ -262,6 +262,26 @@ export default function Home() {
               <p className="mt-1 font-display text-headline-md text-cream">{company.eventsPhone}</p>
             </a>
           </div>
+        </div>
+      </section>
+
+      <section aria-labelledby="parking-title" className="bg-cream py-14 md:py-20">
+        <div className="container-x flex flex-col items-center gap-7 text-center lg:flex-row lg:justify-between lg:gap-14 lg:text-left">
+          <div className="max-w-2xl">
+            <p className="eyebrow inline-flex items-center gap-2">
+              <MapPin size={16} aria-hidden="true" /> {company.address.street} · Wadsworth
+            </p>
+            <h2 id="parking-title" className="mt-3 font-display text-headline-lg text-ink md:text-[40px]">
+              Parking Made Easy
+            </h2>
+            <p className="mt-4 text-body-lg text-ink-soft">
+              Planning your visit? Our free interactive parking map helps you find nearby parking,
+              check construction updates, get walking directions and even remember where you parked.
+            </p>
+          </div>
+          <Button href="https://parkwadsworth.com/?destination=cambria" external className="shrink-0">
+            Find Parking Near Us
+          </Button>
         </div>
       </section>
     </>
