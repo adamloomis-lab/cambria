@@ -61,7 +61,7 @@ export function Home() {
 
       <section className="serve" data-serve aria-labelledby="serve-h">
         <div className="serve-stage">
-          <h2 className="sr" id="serve-h">What comes out of our kitchen</h2>
+          <h2 className="sr" id="serve-h">A few of our dishes</h2>
           <i className="susan" aria-hidden="true" />
           <ul>
             {served.map((d, i) => (
@@ -77,10 +77,10 @@ export function Home() {
 
       <section className="room" aria-labelledby="room-h">
         <div>
-          <h2 id="room-h">Then look up.</h2>
-          <p>Brick walls, little lights, a black tablecloth and something good in front of you.</p>
-          <p>Some plates are regulars and some are specials. Ask what’s on tonight.</p>
-          <p className="links"><Btn href="/reservations/" light>Reserve a table</Btn></p>
+          <h2 id="room-h">Come for the pasta.</h2>
+          <p>Spaghetti in a creamy, peppery sauce with fresh greens, still hot when it lands in front of you.</p>
+          <p>There’s a new ravioli every week, too. Some plates are regulars and some are specials, so ask what’s on tonight.</p>
+          <p className="links"><Btn href="/menu/#entrees" light>See the pastas</Btn><a className="more" href="/reservations/">Reserve a table</a></p>
         </div>
         <Pic name="spaghetti-arugula-dining" alt="A black plate of spaghetti with greens on a black tablecloth, with the brick wall and string lights behind it" className="room-pic" sizes="(max-width: 900px) 100vw, 50vw" />
       </section>
@@ -119,7 +119,7 @@ export function Home() {
       </section>
 
       <section className="pass" aria-labelledby="pass-h">
-        <h2 id="pass-h">Try some of mine.</h2>
+        <h2 id="pass-h">From our kitchen.</h2>
         <Belt plates={["ravioli-cream", "salad", "cavatelli", "ravioli-bolognese", "spaghetti", "cutlet", "gnocchi", "bolognese"]} />
         <div className="pass-foot">
           <p>Order a few plates, put them in the middle and see who reaches first. Pastas start at $12.49.</p>
