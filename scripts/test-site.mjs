@@ -78,6 +78,26 @@ const jobs = {
     ok("works from the keyboard", (await p.textContent("[data-dish]")).includes("Carbonara"));
     await c.close();
   },
+  async "turning table"() {
+    const { p, c } = await open("/");
+    for (const [w, h] of [[1440, 900], [390, 844], [375, 667], [820, 1180], [2560, 1300]]) {
+      await p.setViewportSize({ width: w, height: h });
+      const seen = [];
+      for (let i = 0; i < 5; i++) {
+        await p.evaluate(i => { const r = document.querySelector("[data-serve]"), t = r.getBoundingClientRect().top + scrollY; scrollTo({ top: t - 76 + (r.offsetHeight - innerHeight) * i / 4, behavior: "instant" }); }, i);
+        await p.waitForTimeout(1100);
+        seen.push(await p.evaluate(() => {
+          const li = document.querySelector("[data-serve] li.on"), a = li.querySelector(".say").getBoundingClientRect(), b = li.querySelector(".serve-pic").getBoundingClientRect(), k = document.querySelector(".serve-foot a").getBoundingClientRect();
+          const wide = innerWidth > 900, top = document.querySelector(".top").getBoundingClientRect().bottom;
+          const clear = wide ? a.right <= b.left + 2 && a.bottom < k.top : a.bottom <= b.top + 2 && k.top > b.top + b.height * 0.8;
+          const whole = b.left >= -2 && b.right <= innerWidth + 2 && b.top >= top - 2 && b.bottom <= innerHeight + 2;
+          return { name: li.querySelector("h3").textContent, ok: clear && whole, d: [a, b, k].map(r => [r.left, r.top, r.right, r.bottom].map(Math.round)) };
+        }));
+      }
+      ok(`five dishes come round, whole and clear of the words, at ${w}x${h}`, new Set(seen.map(x => x.name)).size === 5 && seen.every(x => x.ok), JSON.stringify(seen.filter(x => !x.ok)));
+    }
+    await c.close();
+  },
   async "booking"() {
     const { p, c, sent, net } = await open(`/reservations/?party=3&date=${day(9)}`);
     await p.waitForSelector("[data-times] label");
@@ -181,10 +201,13 @@ const jobs = {
     const { p, c } = await open("/");
     await p.fill("[data-name]", "Dana");
     ok("nothing kept before asking", await p.evaluate(() => localStorage.length === 0));
-    await p.mouse.wheel(0, 1500); await p.waitForSelector("[data-cookie]:not([hidden])");
+    await p.mouse.wheel(0, 1500); await p.waitForTimeout(1200);
+    ok("the cookie bar stays off the turning table", !(await p.isVisible("[data-cookie]")));
+    const events = () => p.evaluate(() => document.querySelector("#events").scrollIntoView({ behavior: "instant" }));
+    await events(); await p.waitForSelector("[data-cookie]:not([hidden])");
     await p.click("[data-no]");
     ok("no thanks keeps no name", await p.evaluate(() => !localStorage.getItem("seat")));
-    await p.reload(); await p.mouse.wheel(0, 1500); await p.waitForTimeout(900);
+    await p.reload(); await events(); await p.waitForTimeout(1200);
     ok("asked only once", !(await p.isVisible("[data-cookie]")));
     await c.close();
   },

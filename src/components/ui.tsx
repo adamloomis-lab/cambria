@@ -126,3 +126,18 @@ export const FormEnd = ({ button, done, children }: { button: string; done: stri
 export const Trap = () => <p hidden><label>Leave this empty <input name="bot-field" tabIndex={-1} autoComplete="off" /></label></p>;
 export const Call = ({ book }: { book?: boolean }) =>
   <a href={book ? site.bookPhoneHref : site.phoneHref} className="tel">{book ? site.bookPhone : site.phone}</a>;
+
+const PLATES: Record<string, string> = {
+  "ravioli-cream": "Ravioli in a cream sauce with sun dried tomatoes and grilled bread",
+  salad: "Arugula salad with strawberries, red onion and crumbled cheese",
+  cavatelli: "Cavatelli and chicken in a green herb sauce with grilled bread",
+  "ravioli-bolognese": "Ravioli under a thick meat sauce with parsley",
+  bolognese: "Wide noodles under a thick meat sauce with grilled bread",
+  spaghetti: "Spaghetti in tomato sauce with basil and garlic bread",
+  cutlet: "Breaded cutlets in marinara with parsley",
+  gnocchi: "Gnocchi with spinach and shaved parmesan",
+};
+/** Plates that slide down the table as the page scrolls. */
+export function Belt({ plates }: { plates: string[] }) {
+  return <div className="belt" data-belt>{plates.map(n => <Pic key={n} name={`plate-${n}`} alt={PLATES[n]} sizes="(max-width: 760px) 62vw, 27vw" />)}</div>;
+}

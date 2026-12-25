@@ -52,3 +52,12 @@ The page reads special days from Cambria's Hub (`/api/site-feed`) and falls back
 - The cookie bar shows after some scrolling and hides whenever a form is in view. While it is up, the footer gets extra room so no link sits under it.
 - The home top bar hides the logo until the plate's logo scrolls away. The audit tool counts that as one hidden text item. It is deliberate, and the logo returns on scroll.
 - There is no private room any more (Adam, December 25, 2026). Parties are set up in the main dining room, so no copy or photo should suggest a separate room.
+
+## Food first (Adam, December 25, 2026)
+- The dishes are the star and the family is the supporting cast. Home runs: house plate, turning table, dining room, what's coming up, the long row of plates, then the family table.
+- **Turning table** (`.serve`): one sticky stage, five plates on a big turntable. Scroll sets one number (`--s`) and every plate follows it. It rests on each dish. On phones the table turns under the words. Without motion, or on very short screens, it is a plain grid.
+- **Dining room** (`.room`): a round crop of the last plate opens up into the whole photo.
+- Dish names in the turning table say what the photo shows. They are not menu names, and the copy says some plates are specials.
+- Whole plates only. If a photo cuts the rim off, use it as a photo, not a cutout. Never crop the restaurant's sign.
+- **Fabric:** black table linen, wine plaster and white linen, woven by `scripts/textures.mjs` (33 KB for all three), with a faint warm lamp on the dark ones.
+- Photos drift a little slower than the page. Chairs pull in when the family table arrives.

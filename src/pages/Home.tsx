@@ -1,8 +1,18 @@
-import { Btn, Call, DishName, Fork, HolidayHours, Hours, Knife, Logo, Out, Pic, Quote, item } from "../components/ui";
+import type { CSSProperties } from "react";
+import { Belt, Btn, Call, DishName, Fork, HolidayHours, Hours, Knife, Logo, Out, Pic, Quote, item } from "../components/ui";
 import { coming, family, nights, reviews, site } from "../data/site";
 
 const kids = family.filter(p => p.kid);
 const [nonna, ...rest] = family;
+
+// What each photo shows. None of these claim to be a named dish on the menu.
+const served = [
+  { plate: "plate-ravioli-cream", name: "Ravioli in cream and sun dried tomatoes", line: "Save the bread. You’ll want it for the sauce.", alt: "Ravioli in a cream sauce with sun dried tomatoes, mushrooms and grilled bread" },
+  { plate: "plate-cavatelli", name: "Cavatelli with chicken and herbs", line: "Every little curl holds on to the sauce.", alt: "Cavatelli and chicken in a green herb sauce with grilled bread, on a black plate" },
+  { plate: "plate-cutlet", name: "Breaded cutlets in red sauce", line: "Crisp edges, soft middle. Share if you must.", alt: "Two breaded cutlets in marinara with parsley and grated cheese" },
+  { plate: "plate-salad", name: "Arugula, strawberries and red onion", line: "The green thing on the table that goes first.", alt: "Arugula salad with strawberries, red onion and crumbled cheese" },
+  { plate: "plate-bolognese", name: "Noodles under a pile of meat sauce", line: "Bring a big appetite and maybe a second fork.", alt: "Wide noodles under a thick meat sauce with grilled bread" },
+];
 
 function Seat({ p, on }: { p: (typeof family)[number]; on?: boolean }) {
   const it = item(p.dish);
@@ -23,9 +33,9 @@ export function Home() {
     <>
       <section className="table-hero cloth">
         <div className="others" aria-hidden="true">
-          <Pic name="plate-cutlet" alt="" className="pl p1" sizes="(max-width: 760px) 50vw, 32vw" eager />
+          <Pic name="plate-ravioli-bolognese" alt="" className="pl p1" sizes="(max-width: 760px) 50vw, 32vw" eager />
           <Pic name="plate-gnocchi" alt="" className="pl p2" sizes="(max-width: 760px) 55vw, 32vw" eager />
-          <Pic name="plate-bolognese" alt="" className="pl p3" sizes="(max-width: 760px) 60vw, 34vw" eager high />
+          <Pic name="plate-peas" alt="" className="pl p3" sizes="(max-width: 760px) 60vw, 34vw" eager high />
           <Pic name="plate-spaghetti" alt="" className="pl p4" sizes="(max-width: 760px) 55vw, 28vw" eager />
         </div>
         <div className="setting">
@@ -49,8 +59,37 @@ export function Home() {
         <p className="now"><span data-status>Family Italian on Main Street in downtown Wadsworth</span></p>
       </section>
 
+      <section className="serve" data-serve aria-labelledby="serve-h">
+        <div className="serve-stage">
+          <h2 className="sr" id="serve-h">What comes out of our kitchen</h2>
+          <i className="susan" aria-hidden="true" />
+          <ul>
+            {served.map((d, i) => (
+              <li key={d.plate} className={i ? "" : "on"} style={{ "--n": i } as CSSProperties}>
+                <Pic name={d.plate} alt={d.alt} className="serve-pic" sizes="(max-width: 900px) 78vw, 46vw" />
+                <div className="say"><h3>{d.name}</h3><p>{d.line}</p></div>
+              </li>
+            ))}
+          </ul>
+          <p className="serve-foot"><Btn href="/menu/" light>See the whole menu</Btn></p>
+        </div>
+      </section>
+
+      <section className="room" aria-labelledby="room-h">
+        <div>
+          <h2 id="room-h">Then look up.</h2>
+          <p>Brick walls, little lights, a black tablecloth and something good in front of you.</p>
+          <p>Some plates are regulars and some are specials. Ask what’s on tonight.</p>
+          <p className="links"><Btn href="/reservations/" light>Reserve a table</Btn></p>
+        </div>
+        <Pic name="spaghetti-arugula-dining" alt="A black plate of spaghetti with greens on a black tablecloth, with the brick wall and string lights behind it" className="room-pic" sizes="(max-width: 900px) 100vw, 50vw" />
+      </section>
+
       <section className="nights" id="events" aria-labelledby="events-h">
-        <Pic name="cocktail-mule" alt="A cold mule in a copper mug with cucumber and lime" className="nights-pic" sizes="(max-width: 900px) 100vw, 34vw" />
+        <div className="nights-pics">
+          <Pic name="cocktail-antipasto" alt="A pale green cocktail topped with a skewer of salami, olives, banana pepper and tomato" className="nights-pic" sizes="(max-width: 900px) 100vw, 34vw" />
+          <Pic name="cocktail-mule" alt="A cold mule in a copper mug with cucumber and lime" className="nights-pic" sizes="(max-width: 900px) 60vw, 24vw" />
+        </div>
         <div>
           <h2 id="events-h">Coming up at Cambria’s</h2>
           <ol className="coming" data-coming>
@@ -76,6 +115,15 @@ export function Home() {
               </li>
             ))}
           </ol>
+        </div>
+      </section>
+
+      <section className="pass" aria-labelledby="pass-h">
+        <h2 id="pass-h">Try some of mine.</h2>
+        <Belt plates={["ravioli-cream", "salad", "cavatelli", "ravioli-bolognese", "spaghetti", "cutlet", "gnocchi", "bolognese"]} />
+        <div className="pass-foot">
+          <p>Order a few plates, put them in the middle and see who reaches first. Pastas start at $12.49.</p>
+          <Btn href="/menu/" light>Pick your favorites</Btn>
         </div>
       </section>
 
@@ -115,25 +163,6 @@ export function Home() {
         <Quote r={reviews.sarah} className="n3" />
         <Quote r={reviews.kelly} className="n4" />
         <p className="notes-more"><Out className="more" href="https://www.google.com/maps?cid=10038780829249338767">Read more on Google</Out></p>
-      </section>
-
-      <section className="pass" aria-labelledby="pass-h">
-        <h2 id="pass-h">Try some of mine.</h2>
-        <div className="belt" data-belt>
-          {[
-            ["plate-ravioli-cream", "Ravioli in a cream sauce with sun dried tomatoes and grilled bread"],
-            ["plate-salad", "Arugula salad with strawberries, red onion and crumbled cheese"],
-            ["plate-ravioli-bolognese", "Ravioli under a thick meat sauce with parsley"],
-            ["plate-peas", "Wide noodles with peas, basil and grilled bread"],
-            ["plate-spaghetti", "Spaghetti in tomato sauce with basil and garlic bread"],
-            ["plate-cutlet", "Breaded cutlets in marinara with parsley"],
-            ["plate-gnocchi", "Gnocchi with spinach and shaved parmesan"],
-          ].map(([n, a]) => <Pic key={n} name={n} alt={a} sizes="(max-width: 760px) 62vw, 27vw" />)}
-        </div>
-        <div className="pass-foot">
-          <p>Order a few plates, put them in the middle and see who reaches first. Pastas start at $12.49.</p>
-          <Btn href="/menu/" light>Pick your favorites</Btn>
-        </div>
       </section>
 
       <section className="bring" aria-labelledby="bring-h">

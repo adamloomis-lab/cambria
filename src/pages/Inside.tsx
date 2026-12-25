@@ -61,7 +61,7 @@ export function About() {
           <p>In 2022, Roni and Sean Kemmerer bought into UnWined, a downtown Wadsworth wine bar. A year or so later it was all theirs, and they had a bigger idea.</p>
           <p>They put in a full kitchen. In March 2024 the doors opened again with a new name over them: Cambria’s Bistro.</p>
         </div>
-        <Pic name="beer-nonna" alt="A beer glass etched with the name Nonna" sizes="(max-width: 900px) 80vw, 28vw" className="story-pic" />
+        <Pic name="ravioli-sausage-bowl" alt="A white bowl of ravioli and sausage in red sauce with grated cheese, on a black tablecloth" sizes="(max-width: 900px) 90vw, 32vw" className="story-pic" />
         <div className="story-b">
           <h2>Then came the recipes</h2>
           <p>The food is what Roni grew up with. So when it came time to write the menu, the family went right on it. That’s why the lasagna belongs to Nonna and the cannoli belongs to Chet.</p>

@@ -1,4 +1,4 @@
-import { Btn, DishName, Fork, Knife, money, Out, Pic } from "../components/ui";
+import { Belt, Btn, DishName, Fork, Knife, money, Out, Pic } from "../components/ui";
 import { menuGroups, type MenuGroup } from "../data/menu";
 import { site } from "../data/site";
 
@@ -45,6 +45,7 @@ export function Menu() {
       </nav>
       <div className="courses">
         <div className="pair">{menuGroups.slice(0, main).map(g => <Group key={g.id} g={g} />)}</div>
+        <div className="menu-pass"><Belt plates={["cavatelli", "cutlet", "salad", "ravioli-cream", "spaghetti", "ravioli-bolognese"]} /></div>
         <div className="mains"><Pic name="plate-gnocchi" alt="" className="mains-pic" sizes="(max-width: 760px) 50vw, 30vw" /><Group g={menuGroups[main]} /></div>
         <div className="pair">{menuGroups.slice(main + 1).map(g => <Group key={g.id} g={g} />)}</div>
       </div>

@@ -156,7 +156,6 @@ if (dish) {
 }
 
 /* ---------- Motion: one clock, only while something is on screen ---------- */
-const belt = $("[data-belt]");
 if (!calm) {
   const live = new Set<Element>();
   const io = new IntersectionObserver(es => es.forEach(e => {
@@ -164,29 +163,60 @@ if (!calm) {
     if (e.isIntersecting) live.add(e.target); else live.delete(e.target);
     if (live.size && !raf) raf = requestAnimationFrame(tick);
   }), { rootMargin: "80px" });
-  let raf = 0, drift = 0, last = 0, pos = 0;
-  const hero = $(".table-hero");
+  let raf = 0, drift = 0, last = 0, at = 0;
+  const hero = $(".table-hero"), serveEl = $("[data-serve]"), room = $(".room");
+  const belts = $$("[data-belt]").map(el => ({ el, pos: 0, box: el.closest<HTMLElement>(".pass") ?? el }));
+  const drifts = $$(".bring-pic, .party-open picture, .story-open picture, .menu-end picture");
+  drifts.forEach(d => (d.dataset.drift = ""));
+  const plates = serveEl ? $$("li", serveEl) : [], rolls = $$(".mains-pic, .town-open picture");
+  const part = (v: number) => Math.min(1, Math.max(0, v));
   function tick(t: number) {
     const dt = Math.min(50, t - last); last = t;
-    if (belt && live.has(belt)) {
+    drift += dt / 1000;
+    for (const b of belts) if (live.has(b.el)) {
+      const belt = b.el;
       // Plates slide down the table as you scroll, and keep creeping along when you stop.
       const r = belt.getBoundingClientRect(), room = Math.max(0, belt.scrollWidth - innerWidth);
       const p = Math.min(1, Math.max(0, (innerHeight - r.top) / (innerHeight + r.height)));
-      drift += dt / 1000;
       const want = -room * Math.min(1, Math.max(0, p * 0.9 + 0.05 + Math.sin(drift / 7) * 0.05));
-      pos += (want - pos) * Math.min(1, dt / 140);
-      belt.style.setProperty("--x", `${pos.toFixed(1)}px`);
-      belt.style.setProperty("--turn", `${(pos / 40).toFixed(2)}deg`);
+      b.pos += (want - b.pos) * Math.min(1, dt / 140);
+      belt.style.setProperty("--x", `${b.pos.toFixed(1)}px`);
+      belt.style.setProperty("--turn", `${(b.pos / 40).toFixed(2)}deg`);
+      b.box.style.setProperty("--p", part(p * 2).toFixed(3));
     }
-    if (hero && live.has(hero)) hero.style.setProperty("--turn", `${(scrollY / 34).toFixed(2)}deg`);
+    if (serveEl && live.has(serveEl)) {
+      // The table turns with the scroll and rests a moment on every dish.
+      const r = serveEl.getBoundingClientRect(), far = part(-(r.top - 76) / Math.max(1, r.height - innerHeight)) * (plates.length - 1);
+      const n = Math.floor(far), f = part((far - n - 0.24) / 0.52), want = n + f * f * (3 - 2 * f);
+      at += (want - at) * Math.min(1, dt / 90);
+      serveEl.style.setProperty("--s", at.toFixed(4));
+      serveEl.style.setProperty("--roll", ((far - want) * 26 + Math.sin(drift / 4) * 2.5).toFixed(2));
+      plates.forEach((li, i) => {
+        li.classList.toggle("on", i === Math.round(at));
+        $(".serve-pic", li)!.style.visibility = Math.abs(i - at) > 1.5 ? "hidden" : "";
+      });
+    }
+    if (room && live.has(room)) {
+      const r = $(".room-pic", room)!.getBoundingClientRect();
+      room.style.setProperty("--open", part((innerHeight * 0.4 - r.top) / (innerHeight * 0.32)).toFixed(3));
+    }
+    for (const d of drifts) if (live.has(d)) {
+      const r = d.getBoundingClientRect();
+      d.style.setProperty("--drift", (part((innerHeight - r.top) / (innerHeight + r.height)) * 2 - 1).toFixed(3));
+    }
+    for (const e of rolls) if (live.has(e)) $("img", e)!.style.rotate = `${(e.getBoundingClientRect().top / -14).toFixed(1)}deg`;
+    if (hero && live.has(hero)) {
+      hero.style.setProperty("--turn", `${(scrollY / 22).toFixed(2)}deg`);
+      hero.style.setProperty("--go", part(scrollY / innerHeight).toFixed(3));
+    }
     raf = live.size ? requestAnimationFrame(tick) : 0;
   }
-  [hero, belt, $(".menu-plates")].forEach(e => e && io.observe(e));
+  [hero, serveEl, room, $(".menu-plates"), ...belts.map(b => b.el), ...drifts, ...rolls].forEach(e => e && io.observe(e));
 
   const set = new IntersectionObserver(es => es.forEach(e => {
     if (e.isIntersecting) { e.target.classList.add("on"); set.unobserve(e.target); }
   }), { rootMargin: "0px 0px -8% 0px" });
-  $$(".note, .long, .bring-copy, .story-end div, .coming li, .night-list li, .story-pic, .town-picks li").forEach(e => {
+  $$(".note, .long, .bring-copy, .story-end div, .coming li, .night-list li, .nights-pic, .story-pic, .local li, .cast li, .town-picks li").forEach(e => {
     if (e.getBoundingClientRect().top < innerHeight) return;
     e.dataset.set = "";
     e.style.setProperty("--i", String(Math.min(4, [...e.parentElement!.children].indexOf(e))));
@@ -392,12 +422,12 @@ if (book) {
 /* ---------- Asking to remember the name. Shown once, after a scroll, never in the way ---------- */
 const cookie = $("[data-cookie]");
 if (cookie && !kept.get("remember") && !tab.get("asked")) {
-  // Never sits over a form someone is filling in.
+  // Never sits over a form someone is filling in, or over the plates on the turning table.
   let ready = false, done = false;
   const forms = new Set<Element>();
   const place = () => { cookie.hidden = done || !ready || forms.size > 0; };
   const eye = new IntersectionObserver(es => { es.forEach(e => (e.isIntersecting ? forms.add(e.target) : forms.delete(e.target))); place(); });
-  $$("form.paper").forEach(f => eye.observe(f));
+  $$("form.paper, [data-serve]").forEach(f => eye.observe(f));
   const show = () => { if (scrollY > 500) { ready = true; place(); removeEventListener("scrollend", show); } };
   addEventListener("scrollend", show, { passive: true });
   const answer = (yes: boolean) => {
