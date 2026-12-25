@@ -184,6 +184,28 @@ const jobs = {
     ok("the cookie bar stays off a form in view", !(await p.isVisible("[data-cookie]")));
     await c.close();
   },
+  async "phone forms"() {
+    for (const width of [320, 375, 430, 768]) {
+      const c = await b.newContext({ viewport: { width, height: 700 }, isMobile: true, hasTouch: true });
+      const p = await c.newPage();
+      await p.goto(BASE + "/"); await p.waitForTimeout(1200);
+      ok(`home form clears the logo plate at ${width}`, await p.evaluate(() => document.querySelector(".tent-card").getBoundingClientRect().top >= document.querySelector(".crest").getBoundingClientRect().bottom));
+      ok(`the served plate never covers a name at ${width}`, await p.evaluate(async () => {
+        const dish = document.querySelector("[data-dish]"), names = [...document.querySelectorAll("[data-seat] .tent")];
+        for (const n of names) {
+          n.scrollIntoView({ block: "center", behavior: "instant" }); await new Promise(r => setTimeout(r, 60));
+          const d = dish.getBoundingClientRect();
+          if (names.some(x => { const r = x.getBoundingClientRect(); return r.top < d.bottom && r.bottom > d.top && r.left < d.right && r.right > d.left; })) return false;
+        }
+        return true;
+      }));
+      const last = p.locator("[data-seat]").last(); await last.tap(); await p.waitForTimeout(1100);
+      ok(`tapping a name shows its plate at ${width}`, await p.evaluate(() => { const r = document.querySelector("[data-dish]").getBoundingClientRect(); return r.top >= 60 && r.bottom <= innerHeight; }));
+      await p.goto(BASE + "/reservations/"); await p.waitForTimeout(500);
+      ok(`party sizes stay inside the form at ${width}`, await p.evaluate(() => { const f = document.querySelector("form.paper").getBoundingClientRect(); return [...document.querySelectorAll(".count span, form .field input")].every(e => { const r = e.getBoundingClientRect(); return r.left >= f.left && r.right <= f.right; }); }));
+      await c.close();
+    }
+  },
   async "phone menu"() {
     const { p, c } = await open("/", { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
     await p.tap("[data-burger]");
