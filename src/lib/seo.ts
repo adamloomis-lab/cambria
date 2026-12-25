@@ -1,358 +1,70 @@
-import { company, openingHours, menuGroups, reviews, ratingSummary, type MenuGroup } from '../data/site'
+import { menuGroups } from "../data/menu";
+import { faqs, profiles, site, SITE_URL } from "../data/site";
+import { towns } from "../data/towns";
+import { DAYS, SPECIALS, WEEK } from "./hours";
+export { SITE_URL };
 
-// Production domain. The live Netlify site uses the apex as primary and 301s
-// www -> apex, so canonicals/sitemap/OG/schema all use the apex to match the
-// final served URL (no canonical->redirect mismatch).
-export const SITE_URL = 'https://cambriasbistro.com'
+type Meta = { title: string; description: string; name: string; noindex?: boolean };
+const metas: Record<string, Meta> = {
+  "/": { name: "Home", title: "Cambria’s Bistro | Italian Restaurant in Wadsworth, Ohio", description: "Family owned Italian restaurant and bar at 132 Main St in downtown Wadsworth, Ohio. Nonna’s lasagna, stuffed shells, stromboli, wine and cocktails. Book a table." },
+  "/menu/": { name: "Menu", title: "Menu and Prices | Cambria’s Bistro, Wadsworth OH", description: "See the full Cambria’s Bistro menu with prices: lasagna, stuffed shells, carbonara, stromboli, flatbreads, burgers, kids meals and dessert in Wadsworth, Ohio." },
+  "/parties/": { name: "Parties", title: "Private Parties and Catering in Wadsworth | Cambria’s Bistro", description: "Host a shower, rehearsal dinner, birthday or luncheon at Cambria’s Bistro in Wadsworth, Ohio, or have us cater your place. Send your date and headcount." },
+  "/about/": { name: "Our story", title: "Our Story | Cambria’s Bistro, Downtown Wadsworth", description: "How Roni and Sean Kemmerer turned a downtown Wadsworth wine bar into Cambria’s Bistro, a family Italian restaurant with recipes Roni grew up on." },
+  "/contact/": { name: "Visit", title: "Hours, Parking and Directions | Cambria’s Bistro Wadsworth", description: "Find Cambria’s Bistro at 132 Main St, Wadsworth, OH 44281. Hours, holiday hours, parking, directions and phone numbers, plus an easy way to send us a note." },
+  "/reservations/": { name: "Reservations", title: "Reserve a Table | Cambria’s Bistro, Wadsworth Ohio", description: "Request a table for up to 10 at Cambria’s Bistro in downtown Wadsworth. See open times for your day, or call (330) 331-5282 for bigger groups." },
+  "/employment/": { name: "Work with us", title: "Restaurant Jobs in Wadsworth, Ohio | Cambria’s Bistro", description: "Apply to work at Cambria’s Bistro in downtown Wadsworth. Server, cook, bartender, dishwasher and host jobs. The application takes about two minutes." },
+  "/privacy/": { name: "Privacy", title: "Privacy | Cambria’s Bistro", description: "What Cambria’s Bistro collects on this website, why we need it, who handles it for us and how to have your information corrected or deleted." },
+  "/terms/": { name: "Terms", title: "Terms of Use | Cambria’s Bistro", description: "The terms for using cambriasbistro.com, including how reservation requests, party requests, menu prices and links to other sites work." },
+  "/accessibility/": { name: "Accessibility", title: "Accessibility | Cambria’s Bistro", description: "How Cambria’s Bistro keeps this website and our Wadsworth restaurant accessible, and who to call if something isn’t working for you." },
+};
+for (const t of towns) metas[`/near/${t.slug}/`] = { name: `From ${t.name}`, title: `${t.title} | Cambria’s Bistro`, description: t.description };
 
-const OG_IMAGE = '/images/spaghetti-pomodoro.webp'
+export const routes = Object.keys(metas);
+export const metaFor = (p: string): Meta =>
+  metas[p] ?? { name: "Not found", title: "Page not found | Cambria’s Bistro", description: "That page isn’t here. See the menu or reserve a table at Cambria’s Bistro in Wadsworth, Ohio.", noindex: true };
 
-export const abs = (path: string) => `${SITE_URL}${path.startsWith('/') ? path : `/${path}`}`
+const plain = (s: string) => s.replace(/’/g, "'");
+const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+const ID = `${SITE_URL}/#restaurant`;
 
-// Netlify serves pages with a trailing slash; keep canonical/sitemap URLs aligned.
-export const pageUrl = (path: string) =>
-  abs(path === '/' ? '/' : path.endsWith('/') ? path : `${path}/`)
+const restaurant = {
+  "@type": "Restaurant", "@id": ID, name: plain(site.name), url: `${SITE_URL}/`,
+  image: [`${SITE_URL}/og.jpg`, `${SITE_URL}/img/interior-engaged-1400.webp`],
+  logo: `${SITE_URL}/apple-touch-icon.png`, telephone: "+1-330-331-5357", priceRange: "$$",
+  servesCuisine: ["Italian", "American"], description: plain(metas["/"].description),
+  hasMenu: `${SITE_URL}/menu/`, acceptsReservations: `${SITE_URL}/reservations/`,
+  address: { "@type": "PostalAddress", streetAddress: site.street, addressLocality: site.city, addressRegion: site.state, postalCode: site.zip, addressCountry: "US" },
+  geo: { "@type": "GeoCoordinates", latitude: site.geo.lat, longitude: site.geo.lng },
+  hasMap: profiles.find(p => p.icon === "google")!.href,
+  contactPoint: { "@type": "ContactPoint", contactType: "reservations", telephone: "+1-330-331-5282" },
+  openingHoursSpecification: WEEK.flatMap((w, i) => (w ? [{ "@type": "OpeningHoursSpecification", dayOfWeek: DAYS[i], opens: hhmm(w.open), closes: hhmm(w.close) }] : [])),
+  specialOpeningHoursSpecification: SPECIALS.map(s => ({ "@type": "OpeningHoursSpecification", validFrom: s.date, validThrough: s.date, opens: hhmm(s.win?.open ?? 0), closes: hhmm(s.win?.close ?? 0) })),
+  areaServed: ["Wadsworth", ...towns.map(t => t.name)].map(n => ({ "@type": "City", name: `${n}, OH` })),
+  sameAs: profiles.map(p => p.href),
+};
 
-function reviewNodes() {
-  return reviews.map((r) => ({
-    '@type': 'Review',
-    reviewBody: r.quote,
-    author: { '@type': 'Person', name: r.name },
-    reviewRating: {
-      '@type': 'Rating',
-      ratingValue: String(r.rating),
-      bestRating: '5',
-    },
-  }))
+export function jsonLd(path: string) {
+  const m = metaFor(path);
+  const url = SITE_URL + path;
+  const graph: object[] = [
+    restaurant,
+    { "@type": "WebSite", "@id": `${SITE_URL}/#website`, url: `${SITE_URL}/`, name: plain(site.name), publisher: { "@id": ID } },
+    { "@type": "WebPage", "@id": `${url}#page`, url, name: plain(m.title), description: plain(m.description), isPartOf: { "@id": `${SITE_URL}/#website` }, about: { "@id": ID } },
+  ];
+  if (path !== "/" && !m.noindex)
+    graph.push({ "@type": "BreadcrumbList", itemListElement: [{ "@type": "ListItem", position: 1, name: "Home", item: `${SITE_URL}/` }, { "@type": "ListItem", position: 2, name: plain(m.name), item: url }] });
+  if (path === "/contact/")
+    graph.push({ "@type": "FAQPage", mainEntity: faqs.map(f => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: plain(f.a) } })) });
+  if (path === "/menu/")
+    graph.push({
+      "@type": "Menu", "@id": `${SITE_URL}/menu/#menu`, name: "Cambria's Bistro menu", provider: { "@id": ID },
+      hasMenuSection: menuGroups.map(g => ({
+        "@type": "MenuSection", name: g.title,
+        hasMenuItem: g.items.map(i => {
+          const n = i.price?.match(/\d+(\.\d+)?/)?.[0];
+          return { "@type": "MenuItem", name: i.name, ...(i.desc ? { description: i.desc } : {}), ...(n ? { offers: { "@type": "Offer", price: n, priceCurrency: "USD" } } : {}) };
+        }),
+      })),
+    });
+  return { "@context": "https://schema.org", "@graph": graph };
 }
-
-function aggregateRating() {
-  return {
-    '@type': 'AggregateRating',
-    ratingValue: ratingSummary.value,
-    reviewCount: String(ratingSummary.count),
-    bestRating: '5',
-    worstRating: '1',
-  }
-}
-
-function openingHoursSpec() {
-  return openingHours.map((o) => ({
-    '@type': 'OpeningHoursSpecification',
-    dayOfWeek: o.days,
-    opens: o.opens,
-    closes: o.closes,
-  }))
-}
-
-export function restaurantSchema() {
-  const a = company.address
-  return {
-    '@context': 'https://schema.org',
-    '@type': 'Restaurant',
-    '@id': `${SITE_URL}/#restaurant`,
-    name: company.name,
-    url: SITE_URL,
-    image: abs(OG_IMAGE),
-    logo: abs('/images/logo-dark.webp'),
-    telephone: company.phone,
-    priceRange: '$$',
-    servesCuisine: ['Italian', 'Pizza', 'American', 'Bar'],
-    description: company.shortBlurb,
-    slogan: company.tagline,
-    hasMenu: pageUrl('/menu'),
-    acceptsReservations: 'True',
-    address: {
-      '@type': 'PostalAddress',
-      streetAddress: a.street,
-      addressLocality: a.city,
-      addressRegion: a.state,
-      postalCode: a.zip,
-      addressCountry: 'US',
-    },
-    geo: {
-      '@type': 'GeoCoordinates',
-      latitude: company.geo.lat,
-      longitude: company.geo.lng,
-    },
-    areaServed: [
-      { '@type': 'City', name: 'Wadsworth, OH' },
-      { '@type': 'AdministrativeArea', name: 'Medina County, OH' },
-    ],
-    openingHoursSpecification: openingHoursSpec(),
-    aggregateRating: aggregateRating(),
-    review: reviewNodes(),
-    sameAs: [company.social.facebook, company.social.instagram],
-    potentialAction: {
-      '@type': 'OrderAction',
-      target: {
-        '@type': 'EntryPoint',
-        urlTemplate: company.doordashUrl,
-        inLanguage: 'en-US',
-        actionPlatform: [
-          'http://schema.org/DesktopWebPlatform',
-          'http://schema.org/MobileWebPlatform',
-        ],
-      },
-      deliveryMethod: 'http://purl.org/goodrelations/v1#DeliveryModeMail',
-    },
-  }
-}
-
-export function websiteSchema() {
-  return {
-    '@context': 'https://schema.org',
-    '@type': 'WebSite',
-    '@id': `${SITE_URL}/#website`,
-    url: SITE_URL,
-    name: company.name,
-    publisher: { '@id': `${SITE_URL}/#restaurant` },
-  }
-}
-
-// Extract a numeric price (first number) for schema Offers; undefined if none.
-function parsePrice(price?: string): string | undefined {
-  if (!price) return undefined
-  const m = price.match(/(\d+(?:\.\d+)?)/)
-  return m ? m[1] : undefined
-}
-
-function menuSectionSchema(group: MenuGroup) {
-  return {
-    '@type': 'MenuSection',
-    name: group.title,
-    ...(group.note ? { description: group.note } : {}),
-    hasMenuItem: group.items.map((it) => {
-      const price = parsePrice(it.price)
-      return {
-        '@type': 'MenuItem',
-        name: it.name,
-        ...(it.desc ? { description: it.desc } : {}),
-        ...(price ? { offers: { '@type': 'Offer', price, priceCurrency: 'USD' } } : {}),
-      }
-    }),
-  }
-}
-
-export function menuSchema() {
-  return {
-    '@context': 'https://schema.org',
-    '@type': 'Menu',
-    '@id': `${SITE_URL}/menu/#menu`,
-    name: "Cambria's Bistro Menu",
-    url: pageUrl('/menu'),
-    inLanguage: 'en-US',
-    provider: { '@id': `${SITE_URL}/#restaurant` },
-    hasMenuSection: menuGroups.map(menuSectionSchema),
-  }
-}
-
-const FAQS = [
-  {
-    q: "What are Cambria's Bistro's hours?",
-    a: 'We’re open Tuesday through Thursday 4pm to 9pm, Friday and Saturday 12pm to 9pm, and Sunday 12pm to 4pm. We’re closed Mondays.',
-  },
-  {
-    q: "Where is Cambria's Bistro located?",
-    a: 'We’re in the heart of downtown Wadsworth at 132 Main St, Wadsworth, OH 44281, with on-street and nearby lot parking.',
-  },
-  {
-    q: 'Do you take reservations?',
-    a: 'Yes. For reservations and large parties, call (330) 331-5282 or send a reservation request through our website and we’ll confirm your table.',
-  },
-  {
-    q: 'Do you host private events?',
-    a: 'We do. We host rehearsal dinners, showers, birthdays, business gatherings and celebrations of life right here at Cambria’s. If you’re interested in hosting a private event, please contact us at (330) 331-5282.',
-  },
-  {
-    q: 'Do you have vegetarian and gluten-free options?',
-    a: 'Yes. Many dishes are vegetarian, and you can substitute gluten-free penne on most pastas. Please tell your server about any allergies, as items may come in contact with common allergens.',
-  },
-]
-
-function faqSchema() {
-  return {
-    '@context': 'https://schema.org',
-    '@type': 'FAQPage',
-    mainEntity: FAQS.map((f) => ({
-      '@type': 'Question',
-      name: f.q,
-      acceptedAnswer: { '@type': 'Answer', text: f.a },
-    })),
-  }
-}
-
-function breadcrumb(items: { name: string; path: string }[]) {
-  return {
-    '@context': 'https://schema.org',
-    '@type': 'BreadcrumbList',
-    itemListElement: items.map((it, i) => ({
-      '@type': 'ListItem',
-      position: i + 1,
-      name: it.name,
-      item: pageUrl(it.path),
-    })),
-  }
-}
-
-export const faqs = FAQS
-
-export type PageMeta = {
-  title: string
-  description: string
-  canonical: string
-  ogImage: string
-  jsonLd: object[]
-}
-
-export function getPageMeta(rawPath: string): PageMeta {
-  const path = rawPath !== '/' ? rawPath.replace(/\/$/, '') : '/'
-  const ogImage = abs(OG_IMAGE)
-
-  switch (path) {
-    case '/':
-      return {
-        title: "Cambria's Bistro | Italian Restaurant in Wadsworth, OH",
-        description:
-          'A family-owned Italian bistro in downtown Wadsworth, Ohio, where time-honored recipes meet a modern grill and pub. Reservations: (330) 331-5282.',
-        canonical: pageUrl('/'),
-        ogImage,
-        jsonLd: [restaurantSchema(), websiteSchema(), faqSchema()],
-      }
-    case '/menu':
-      return {
-        title: "Menu | Cambria's Bistro, Italian Dining in Wadsworth, OH",
-        description:
-          'Hand-made Italian in downtown Wadsworth: Nonna’s lasagna, stuffed shells, gnocchi pomodoro, shrimp a la vodka, flatbreads, stromboli, salads and dolci.',
-        canonical: pageUrl('/menu'),
-        ogImage: abs('/images/tortellini-vodka.webp'),
-        jsonLd: [
-          restaurantSchema(),
-          menuSchema(),
-          breadcrumb([
-            { name: 'Home', path: '/' },
-            { name: 'Menu', path: '/menu' },
-          ]),
-        ],
-      }
-    case '/about':
-      return {
-        title: "Cambria's Bistro | Our Story, Family-Owned in Wadsworth",
-        description:
-          'A family-owned Italian bistro in downtown Wadsworth where time-honored recipes meet a modern grill and pub. Meet the family behind the menu at Cambria’s.',
-        canonical: pageUrl('/about'),
-        ogImage: abs('/images/storefront.webp'),
-        jsonLd: [
-          restaurantSchema(),
-          {
-            '@context': 'https://schema.org',
-            '@type': 'AboutPage',
-            url: pageUrl('/about'),
-            about: { '@id': `${SITE_URL}/#restaurant` },
-          },
-          breadcrumb([
-            { name: 'Home', path: '/' },
-            { name: 'Our Story', path: '/about' },
-          ]),
-        ],
-      }
-    case '/reservations':
-      return {
-        title: "Reservations | Cambria's Bistro, Wadsworth OH",
-        description:
-          'Reserve your table at Cambria’s Bistro in downtown Wadsworth. Send a reservation request online or call (330) 331-5282. We’ll confirm your table.',
-        canonical: pageUrl('/reservations'),
-        ogImage: abs('/images/stuffed-shells.webp'),
-        jsonLd: [
-          restaurantSchema(),
-          breadcrumb([
-            { name: 'Home', path: '/' },
-            { name: 'Reservations', path: '/reservations' },
-          ]),
-        ],
-      }
-    case '/contact':
-      return {
-        title: "Contact & Hours | Cambria's Bistro, Wadsworth OH",
-        description: `Visit Cambria’s Bistro at ${company.addressOneLine}. Hours, directions, parking and contact details. Call ${company.phone}.`,
-        canonical: pageUrl('/contact'),
-        ogImage: abs('/images/storefront.webp'),
-        jsonLd: [
-          restaurantSchema(),
-          faqSchema(),
-          {
-            '@context': 'https://schema.org',
-            '@type': 'ContactPage',
-            url: pageUrl('/contact'),
-            about: { '@id': `${SITE_URL}/#restaurant` },
-          },
-          breadcrumb([
-            { name: 'Home', path: '/' },
-            { name: 'Contact', path: '/contact' },
-          ]),
-        ],
-      }
-    case '/employment':
-      return {
-        title: "Employment | Join the Team at Cambria's Bistro, Wadsworth OH",
-        description:
-          'Now hiring at Cambria’s Bistro in downtown Wadsworth. Front of house, kitchen and bar. Join a family-owned team that cooks from scratch. Apply online.',
-        canonical: pageUrl('/employment'),
-        ogImage: abs('/images/storefront.webp'),
-        jsonLd: [
-          restaurantSchema(),
-          breadcrumb([
-            { name: 'Home', path: '/' },
-            { name: 'Employment', path: '/employment' },
-          ]),
-        ],
-      }
-    case '/privacy':
-      return {
-        title: "Privacy Policy | Cambria's Bistro",
-        description:
-          'How Cambria’s Bistro collects, uses, and protects information submitted through this website.',
-        canonical: pageUrl('/privacy'),
-        ogImage,
-        jsonLd: [breadcrumb([{ name: 'Home', path: '/' }, { name: 'Privacy Policy', path: '/privacy' }])],
-      }
-    case '/terms':
-      return {
-        title: "Terms of Service | Cambria's Bistro",
-        description: 'The terms that govern your use of the Cambria’s Bistro website.',
-        canonical: pageUrl('/terms'),
-        ogImage,
-        jsonLd: [breadcrumb([{ name: 'Home', path: '/' }, { name: 'Terms of Service', path: '/terms' }])],
-      }
-    case '/accessibility':
-      return {
-        title: "Accessibility Statement | Cambria's Bistro",
-        description:
-          'Our commitment to making the Cambria’s Bistro website accessible to everyone, and how to reach us about accessibility.',
-        canonical: pageUrl('/accessibility'),
-        ogImage,
-        jsonLd: [breadcrumb([{ name: 'Home', path: '/' }, { name: 'Accessibility', path: '/accessibility' }])],
-      }
-    default:
-      return {
-        title: "Page Not Found | Cambria's Bistro",
-        description:
-          "Sorry, we couldn't find that page. Cambria’s Bistro is a family-owned Italian restaurant in downtown Wadsworth, Ohio.",
-        canonical: pageUrl(path),
-        ogImage,
-        jsonLd: [restaurantSchema()],
-      }
-  }
-}
-
-export const ALL_ROUTES: string[] = [
-  '/',
-  '/menu',
-  '/about',
-  '/reservations',
-  '/contact',
-  '/employment',
-  '/privacy',
-  '/terms',
-  '/accessibility',
-]

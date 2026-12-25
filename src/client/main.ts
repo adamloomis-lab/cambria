@@ -1,0 +1,414 @@
+// The only script on the site. Pages are complete without it.
+import { addDays, clock, closureNotice, dow, longDate, nextOpen, now, shortDate, span, SPECIALS, statusLine, WEEK, winFor, type Special } from "../lib/hours";
+
+const $ = <T extends HTMLElement = HTMLElement>(s: string, r: ParentNode = document) => r.querySelector<T>(s);
+const $$ = <T extends HTMLElement = HTMLElement>(s: string, r: ParentNode = document) => [...r.querySelectorAll<T>(s)];
+const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const HUB = "https://hub.cambriasbistro.com";
+const BOOK = "(330) 331-5282";
+const mem = (s: () => Storage) => ({
+  get: (k: string) => { try { return s().getItem(k); } catch { return null; } },
+  set: (k: string, v: string) => { try { s().setItem(k, v); } catch { /* private mode */ } },
+  del: (k: string) => { try { s().removeItem(k); } catch { /* private mode */ } },
+});
+const tab = mem(() => sessionStorage);
+const kept = mem(() => localStorage);
+
+/* ---------- The name on the place card ---------- */
+let guest = tab.get("seat") ?? (kept.get("remember") === "yes" ? kept.get("seat") : null) ?? "";
+function paintName() {
+  $$("[data-you]").forEach(e => (e.textContent = guest || e.dataset.you!));
+  $$("[data-comma-name]").forEach(e => {
+    e.replaceChildren();
+    if (!guest) return;
+    const s = document.createElement("span");
+    s.className = "script";
+    s.textContent = guest;
+    e.append(", ", s);
+  });
+}
+function setName(v: string) {
+  guest = v.trim().slice(0, 24);
+  tab.set("seat", guest);
+  if (kept.get("remember") === "yes") kept.set("seat", guest);
+  paintName();
+}
+const nameBox = $<HTMLInputElement>("[data-name]");
+if (nameBox) {
+  if (guest) nameBox.value = guest;
+  nameBox.addEventListener("input", () => setName(nameBox.value));
+}
+paintName();
+
+/* ---------- Phone menu ---------- */
+const sheet = $<HTMLDialogElement>("#sheet");
+const burger = $("[data-burger]");
+if (sheet && burger) {
+  burger.addEventListener("click", () => { sheet.showModal(); burger.setAttribute("aria-expanded", "true"); });
+  $("[data-close]", sheet)!.addEventListener("click", () => sheet.close());
+  sheet.addEventListener("close", () => burger.setAttribute("aria-expanded", "false"));
+  matchMedia("(min-width: 901px)").addEventListener("change", e => e.matches && sheet.close());
+}
+
+/* ---------- Hours, holidays and closures, always on Wadsworth time ---------- */
+let specials: Special[] = SPECIALS;
+function paintHours() {
+  const st = statusLine(specials);
+  $$("[data-status]").forEach(e => { e.textContent = st.text; e.classList.toggle("is-open", st.open); });
+  const today = now().iso;
+  const d = dow(today);
+  $$("[data-dow]").forEach(e => {
+    const is = Number(e.dataset.dow) === d;
+    e.classList.toggle("today", is);
+    // Each row is the next time that day comes around, so a holiday this week shows up right in the table.
+    const day = addDays(today, (Number(e.dataset.dow) - d + 7) % 7);
+    const say = span(winFor(day, specials)).replace("Noon", "noon").replace("Closed", "closed");
+    const odd = specials.some(s => s.date === day);
+    e.classList.toggle("odd", odd && !is);
+    $("td", e)!.textContent = is ? `Today: ${say}` : odd ? `${shortDate(day).replace(/^\w+, /, "")}: ${say}` : span(WEEK[Number(e.dataset.dow)]);
+  });
+  $$("[data-night]").forEach(e => {
+    // The next time each weekly deal runs, skipping holidays and special days.
+    let day = today;
+    for (let i = 0; i < 60 && (dow(day) !== Number(e.dataset.night) || specials.some(s => s.date === day)); i++) day = addDays(day, 1);
+    e.classList.toggle("tonight", day === today);
+    $("[data-next]", e)!.textContent = day === today ? "" : `Next one is ${shortDate(day)}`;
+  });
+  $$("[data-until]").forEach(e => (e.hidden = today > e.dataset.until!));
+  $$("[data-holiday]").forEach(e => {
+    const left = specials.filter(s => s.date >= today).slice(0, 8);
+    e.hidden = !left.length;
+    $("ul", e)!.replaceChildren(...left.map(s => {
+      const li = document.createElement("li"), a = document.createElement("span"), b = document.createElement("b");
+      a.textContent = shortDate(s.date); b.textContent = span(s.win); li.append(a, b);
+      return li;
+    }));
+  });
+  const list = $("[data-coming]");
+  if (list) list.hidden = !$$("li", list).some(e => !e.hidden);
+  // The strip already says we're closed, so the line under the place card says what to do about it.
+  const spot = $(".table-hero [data-status]"), back = nextOpen(today, specials);
+  if (spot && back && !st.open && !winFor(today, specials) && closureNotice(specials)) spot.textContent = `Book for ${shortDate(back.iso)} or later`;
+  const note = closureNotice(specials), strip = $("[data-notice]");
+  if (strip && strip.dataset.said !== (note ?? "")) { strip.dataset.said = note ?? ""; strip.textContent = note ?? ""; strip.hidden = !note; }
+}
+paintHours();
+setInterval(paintHours, 60_000);
+$$("[data-year]").forEach(e => (e.textContent = now().iso.slice(0, 4)));
+
+// The restaurant's own booking system has the last word on special days.
+type HubEvent = { title: string; date: string; start_time: string; end_time: string; description: string };
+type Feed = { events?: HubEvent[]; special_hours?: { date: string; closed: boolean; windows: { open: string; close: string }[]; reason: string }[] };
+const mins = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+const idle = (f: () => void) => ("requestIdleCallback" in window ? requestIdleCallback(f, { timeout: 4000 }) : setTimeout(f, 1200));
+idle(async () => {
+  try {
+    const f = (await (await fetch(`${HUB}/api/site-feed`)).json()) as Feed;
+    const byDate = new Map(SPECIALS.map(s => [s.date, s]));
+    for (const s of f.special_hours ?? []) {
+      const w = s.windows?.[0];
+      if (!s.closed && !w) continue;
+      byDate.set(s.date, { date: s.date, win: s.closed ? null : { open: mins(w.open), close: mins(w.close) }, label: byDate.get(s.date)?.label ?? "" });
+    }
+    specials = [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date));
+    // Events the owners publish in the Hub join the list, soonest first.
+    const list = $("[data-coming]"), have = new Set($$("h3", list ?? document.body).map(h => h.textContent!.toLowerCase()));
+    for (const ev of (f.events ?? []).filter(x => x.title && x.date >= now().iso && !have.has(x.title.toLowerCase()))) {
+      if (!list) break;
+      const li = document.createElement("li"), side = document.createElement("div");
+      const put = (tag: string, text: string, to: HTMLElement, cls = "") => { const n = document.createElement(tag); n.textContent = text; n.className = cls; to.append(n); };
+      const t = (v: string) => clock(mins(v));
+      li.dataset.until = ev.date;
+      put("p", shortDate(ev.date).split(", ")[1], li, "coming-day");
+      put("h3", ev.title, side);
+      put("p", `${longDate(ev.date).split(",")[0]}${ev.start_time ? `, ${t(ev.start_time)}${ev.end_time ? ` to ${t(ev.end_time)}` : ""}` : ""}`, side, "coming-when");
+      if (ev.description) put("p", ev.description, side);
+      li.append(side);
+      list.insertBefore(li, $$("li", list).find(x => x.dataset.until! > ev.date) ?? null);
+    }
+    paintHours();
+  } catch { /* the hours built into the page still stand */ }
+});
+
+/* ---------- The family table: pick a person, their dish is served ---------- */
+const dish = $("[data-dish]");
+if (dish) {
+  const seats = $$<HTMLButtonElement>("[data-seat]");
+  const serve = (b: HTMLButtonElement) => {
+    if (b.getAttribute("aria-pressed") === "true") return;
+    const s = JSON.parse(b.dataset.seat!) as { n: string; d: string; p: string; t: string; l: string };
+    seats.forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+    const h = $("[data-d]", dish)!;
+    h.replaceChildren();
+    if (s.d.startsWith(`${s.n}’s `)) {
+      const w = document.createElement("span");
+      w.className = "script"; w.textContent = `${s.n}’s`;
+      h.append(w, " ", s.d.slice(s.n.length + 3));
+    } else h.append(s.d);
+    $("[data-t]", dish)!.textContent = s.t;
+    $("[data-p]", dish)!.textContent = s.p;
+    $("[data-l]")!.textContent = s.l;
+    dish.classList.remove("swap"); void dish.offsetWidth; dish.classList.add("swap");
+    const r = dish.getBoundingClientRect();
+    if (innerWidth < 1100 && r.top < 70) dish.scrollIntoView({ block: "center", behavior: calm ? "auto" : "smooth" });
+  };
+  seats.forEach(b => b.addEventListener("click", () => serve(b)));
+}
+
+/* ---------- Motion: one clock, only while something is on screen ---------- */
+const belt = $("[data-belt]");
+if (!calm) {
+  const live = new Set<Element>();
+  const io = new IntersectionObserver(es => es.forEach(e => {
+    e.target.classList.toggle("away", !e.isIntersecting);
+    if (e.isIntersecting) live.add(e.target); else live.delete(e.target);
+    if (live.size && !raf) raf = requestAnimationFrame(tick);
+  }), { rootMargin: "80px" });
+  let raf = 0, drift = 0, last = 0, pos = 0;
+  const hero = $(".table-hero");
+  function tick(t: number) {
+    const dt = Math.min(50, t - last); last = t;
+    if (belt && live.has(belt)) {
+      // Plates slide down the table as you scroll, and keep creeping along when you stop.
+      const r = belt.getBoundingClientRect(), room = Math.max(0, belt.scrollWidth - innerWidth);
+      const p = Math.min(1, Math.max(0, (innerHeight - r.top) / (innerHeight + r.height)));
+      drift += dt / 1000;
+      const want = -room * Math.min(1, Math.max(0, p * 0.9 + 0.05 + Math.sin(drift / 7) * 0.05));
+      pos += (want - pos) * Math.min(1, dt / 140);
+      belt.style.setProperty("--x", `${pos.toFixed(1)}px`);
+      belt.style.setProperty("--turn", `${(pos / 40).toFixed(2)}deg`);
+    }
+    if (hero && live.has(hero)) hero.style.setProperty("--turn", `${(scrollY / 34).toFixed(2)}deg`);
+    raf = live.size ? requestAnimationFrame(tick) : 0;
+  }
+  [hero, belt, $(".menu-plates")].forEach(e => e && io.observe(e));
+
+  const set = new IntersectionObserver(es => es.forEach(e => {
+    if (e.isIntersecting) { e.target.classList.add("on"); set.unobserve(e.target); }
+  }), { rootMargin: "0px 0px -8% 0px" });
+  $$(".note, .long, .bring-copy, .story-end div, .coming li, .night-list li, .story-pic, .town-picks li").forEach(e => {
+    if (e.getBoundingClientRect().top < innerHeight) return;
+    e.dataset.set = "";
+    e.style.setProperty("--i", String(Math.min(4, [...e.parentElement!.children].indexOf(e))));
+    set.observe(e);
+  });
+}
+
+/* ---------- Menu index ---------- */
+const index = $("[data-index]");
+if (index) {
+  const links = new Map($$<HTMLAnchorElement>("a", index).map(a => [a.hash.slice(1), a]));
+  const rail = $("div", index)!;
+  const io = new IntersectionObserver(es => es.forEach(e => {
+    if (!e.isIntersecting) return;
+    links.forEach(a => a.removeAttribute("aria-current"));
+    const a = links.get(e.target.id);
+    if (!a) return;
+    a.setAttribute("aria-current", "true");
+    rail.scrollTo({ left: a.offsetLeft - 40, behavior: calm ? "auto" : "smooth" });
+  }), { rootMargin: "-22% 0px -70% 0px" });
+  $$("[data-course]").forEach(c => io.observe(c));
+}
+
+/* ---------- Map, only when asked ---------- */
+$$("[data-map]").forEach(m => $("button", m)!.addEventListener("click", () => {
+  const f = document.createElement("iframe");
+  f.src = m.dataset.map!; f.title = "Map to Cambria’s Bistro, 132 Main St"; f.tabIndex = 0;
+  m.replaceChildren(f); f.focus();
+}));
+
+/* ---------- Forms ---------- */
+const first = (v: string) => v.trim().split(/\s+/)[0] || "friend";
+function check(form: HTMLFormElement): boolean {
+  $$(".err", form).forEach(e => e.remove());
+  let bad: HTMLElement | null = null;
+  const groups = new Set<string>();
+  for (const el of $$<HTMLInputElement>("input, textarea", form)) {
+    el.removeAttribute("aria-invalid"); el.removeAttribute("aria-describedby");
+    if (el.validity.valid || (el.type === "radio" && groups.has(el.name))) continue;
+    const e = document.createElement("p");
+    e.className = "err"; e.id = `err-${el.name}`;
+    e.textContent =
+      el.type === "radio" ? "Pick one, please."
+      : el.validity.typeMismatch ? "That email doesn’t look right. Check for a typo."
+      : el.validity.rangeUnderflow ? "Pick today or a later day."
+      : /date/.test(el.type) ? "Pick a day."
+      : ({ name: "We need a name to put on it.", phone: "We need a number to call.", email: "We need an email to write back to.", guests: "A rough count is fine.", occasion: "A word or two is fine.", message: "Tell us a little first." } as Record<string, string>)[el.name] ?? "We need this one.";
+    el.setAttribute("aria-invalid", "true"); el.setAttribute("aria-describedby", e.id);
+    if (el.type === "radio") { groups.add(el.name); const f = el.closest("fieldset")!; e.style.marginTop = "8px"; f.append(e); f.classList.add("field"); } else el.closest(".field")!.append(e);
+    bad ??= el;
+  }
+  bad?.focus();
+  return !bad;
+}
+function fail(form: HTMLFormElement, msg: string) {
+  const p = $(".form-error", form)!;
+  p.textContent = msg; p.hidden = !msg;
+}
+function finish(form: HTMLFormElement, name: string): HTMLElement {
+  const box = document.createElement("div");
+  box.className = "paper form-done"; box.tabIndex = -1; box.setAttribute("role", "status");
+  box.append($<HTMLTemplateElement>("template", form)!.content.cloneNode(true));
+  $$("[data-first]", box).forEach(e => (e.textContent = first(name)));
+  form.replaceWith(box);
+  box.focus({ preventScroll: true });
+  box.scrollIntoView({ block: "center", behavior: calm ? "auto" : "smooth" });
+  return box;
+}
+const busy = (form: HTMLFormElement, on: boolean) => {
+  const b = $<HTMLButtonElement>("button[type=submit]", form)!;
+  b.dataset.label ??= b.textContent!;
+  b.disabled = on; b.textContent = on ? "Sending" : b.dataset.label;
+};
+const minToday = $$<HTMLInputElement>('input[type="date"]');
+minToday.forEach(i => (i.min = now().iso));
+$$<HTMLInputElement>('form.paper input[name="name"]').forEach(i => { if (guest && !i.value) i.value = guest; });
+
+$$<HTMLFormElement>("form[data-form]").forEach(form => {
+  form.noValidate = true;
+  form.addEventListener("submit", async ev => {
+    ev.preventDefault();
+    fail(form, "");
+    if (!check(form)) return;
+    busy(form, true);
+    const data = new FormData(form);
+    const upload = form.enctype === "multipart/form-data";
+    try {
+      const r = await fetch("/", { method: "POST", ...(upload ? { body: data } : { headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(data as unknown as Record<string, string>).toString() }) });
+      if (!r.ok) throw new Error(String(r.status));
+      finish(form, String(data.get("name") ?? ""));
+    } catch {
+      busy(form, false);
+      const tel = form.name === "catering" ? BOOK : "(330) 331-5357";
+      fail(form, `That didn’t go through, and nothing you typed is lost. Try again, or call us at ${tel}.`);
+    }
+  });
+});
+
+/* ---------- Parties: type a headcount and the chairs come out ---------- */
+const hall = $("[data-hall]"), heads = $<HTMLInputElement>("#f-guests");
+if (hall && heads) {
+  const tables = [...hall.children];
+  const seat = () => {
+    const n = Math.min(60, parseInt(heads.value.replace(/\D+/, ""), 10) || 0);
+    tables.forEach((t, k) => {
+      t.classList.toggle("up", k === 0 || n > k * 10);
+      [...t.children].forEach((c, i) => c.classList.toggle("in", n > k * 10 + i));
+    });
+  };
+  heads.addEventListener("input", seat);
+  seat();
+}
+
+/* ---------- Jobs: sit in a seat and the form knows which one ---------- */
+$$<HTMLAnchorElement>("[data-role]").forEach(a => a.addEventListener("click", () => {
+  const pick = $$<HTMLInputElement>("input[name=position]").find(i => i.value === a.dataset.role);
+  if (pick) pick.checked = true;
+}));
+
+/* ---------- Booking, straight into the restaurant's own system ---------- */
+type Slot = { time: string; open: boolean };
+const book = $<HTMLFormElement>("[data-book]");
+if (book) {
+  book.noValidate = true;
+  const q = new URLSearchParams(location.search);
+  const date = $<HTMLInputElement>("#f-date", book)!;
+  const times = $("[data-times]", book)!, note = $("[data-times-note]", book)!;
+  const mini = $$("[data-mini] > span:not(.tent)");
+  const party = () => Number(new FormData(book).get("party") ?? 2);
+  const wantParty = Number(q.get("party"));
+  if (wantParty >= 1 && wantParty <= 10) $<HTMLInputElement>(`input[name=party][value="${wantParty}"]`, book)!.checked = true;
+  const today = now().iso, wantDate = q.get("date") ?? "";
+  if (/^\d{4}-\d\d-\d\d$/.test(wantDate) && wantDate >= today) date.value = wantDate;
+  // Always balanced around the middle of the table, whatever the headcount.
+  const sides = [[], [2], [1, 3], [1, 2, 3], [0, 1, 3, 4], [0, 1, 2, 3, 4]];
+  const lay = () => { const n = party(), on = [...sides[Math.ceil(n / 2)], ...sides[Math.floor(n / 2)].map(s => s + 5)]; mini.forEach((m, i) => m.classList.toggle("in", on.includes(i))); };
+  const pretty = (t: string) => { const m = mins(t), h = Math.floor(m / 60) % 12 || 12; return `${h}:${String(m % 60).padStart(2, "0")}`; };
+  let run = 0;
+  async function load() {
+    lay();
+    const id = ++run, d = date.value, keep = new FormData(book!).get("time");
+    times.replaceChildren(); times.style.minHeight = d ? "164px" : ""; // room for the times, so the form holds still
+    if (!d) { note.textContent = "Pick a day to see open times."; return; }
+    const shut = specials.find(s => s.date === d && !s.win);
+    if (shut) { times.style.minHeight = ""; note.textContent = `We’re closed ${longDate(d)}${shut.label ? ` for ${shut.label}` : ""}. Try another day.`; return; }
+    note.textContent = "Checking the book.";
+    try {
+      const r = await fetch(`${HUB}/api/availability?date=${d}&party=${party()}`);
+      const j = (await r.json()) as { slots?: Slot[]; error?: string };
+      if (id !== run) return;
+      const open = (j.slots ?? []).filter(s => s.open);
+      if (!open.length) { times.style.minHeight = ""; note.textContent = `${j.error ?? "No open tables that day."} You can also call ${BOOK}.`; return; }
+      note.textContent = `Open times for ${longDate(d)}, all PM.`;
+      times.replaceChildren(...open.map(s => {
+        const l = document.createElement("label"), i = document.createElement("input"), t = document.createElement("span");
+        i.type = "radio"; i.name = "time"; i.value = s.time; i.required = true; i.checked = s.time === keep; t.textContent = pretty(s.time);
+        l.append(i, t);
+        return l;
+      }));
+    } catch {
+      if (id === run) times.style.minHeight = "", note.textContent = `We couldn’t check the book just now. Please call ${BOOK} and we’ll set you up.`;
+    }
+  }
+  $$<HTMLInputElement>("input[name=party]", book).forEach(i => i.addEventListener("change", load));
+  date.addEventListener("change", load);
+  $<HTMLInputElement>("#f-name", book)!.addEventListener("input", e => setName((e.target as HTMLInputElement).value));
+  load();
+  book.addEventListener("submit", async ev => {
+    ev.preventDefault();
+    fail(book, "");
+    if (!check(book)) return;
+    const f = new FormData(book), v = (k: string) => String(f.get(k) ?? "").trim();
+    if (!v("time")) return fail(book, "Pick a time first. If you don’t see any, try another day.");
+    busy(book, true);
+    try {
+      const r = await fetch(`${HUB}/api/reserve`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: v("name"), phone: v("phone"), email: v("email"), date: v("date"), time: v("time"), party: party(), occasion: v("occasion"), notes: v("notes"), website: v("bot-field") }),
+      });
+      const j = (await r.json().catch(() => ({}))) as { error?: string; status?: string; manage_url?: string; taken?: boolean };
+      if (!r.ok) {
+        busy(book, false);
+        fail(book, j.error ?? `Something went wrong on our end. Try again, or call ${BOOK}.`);
+        if (j.taken) load();
+        return;
+      }
+      const box = finish(book, v("name"));
+      if (j.status === "confirmed") {
+        $("[data-done-title]", box)!.textContent = `You’re all set, ${first(v("name"))}.`;
+        $("[data-done-text]", box)!.textContent = `Your table is confirmed for ${longDate(v("date"))} at ${pretty(v("time"))}. We sent the details to your email.`;
+      }
+      if (j.manage_url && /^https:\/\//.test(j.manage_url)) {
+        const p = document.createElement("p"), a = document.createElement("a");
+        a.href = j.manage_url; a.textContent = "Change or cancel this request"; p.append(a); box.append(p);
+      }
+    } catch {
+      busy(book, false);
+      fail(book, `That didn’t go through, and nothing you typed is lost. Try again, or call ${BOOK}.`);
+    }
+  });
+}
+
+/* ---------- Asking to remember the name. Shown once, after a scroll, never in the way ---------- */
+const cookie = $("[data-cookie]");
+if (cookie && !kept.get("remember") && !tab.get("asked")) {
+  // Never sits over a form someone is filling in.
+  let ready = false, done = false;
+  const forms = new Set<Element>();
+  const place = () => { cookie.hidden = done || !ready || forms.size > 0; };
+  const eye = new IntersectionObserver(es => { es.forEach(e => (e.isIntersecting ? forms.add(e.target) : forms.delete(e.target))); place(); });
+  $$("form.paper").forEach(f => eye.observe(f));
+  const show = () => { if (scrollY > 500) { ready = true; place(); removeEventListener("scrollend", show); } };
+  addEventListener("scrollend", show, { passive: true });
+  const answer = (yes: boolean) => {
+    kept.set("remember", yes ? "yes" : "no");
+    if (yes) kept.set("seat", guest); else kept.del("seat");
+    done = true; place();
+  };
+  $("[data-ok]", cookie)!.addEventListener("click", () => answer(true));
+  $("[data-no]", cookie)!.addEventListener("click", () => answer(false));
+}
+
+/* ---------- On the home page the plate carries the logo, so the bar takes over once it scrolls off ---------- */
+const crest = $(".crest");
+if (crest) new IntersectionObserver(([e]) => document.documentElement.classList.toggle("crest-off", !e.isIntersecting), { rootMargin: "-90px 0px 0px" }).observe(crest);

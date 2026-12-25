@@ -1,86 +1,52 @@
-// Build-time static prerender. Runs after `vite build` (client) and
-// `vite build --ssr` (server bundle). For every route it server-renders the
-// React tree, bakes the route's <title>, meta, canonical, OG/Twitter and
-// JSON-LD into <head>, and writes dist/<route>/index.html. Then emits
-// sitemap.xml and robots.txt.
+// Runs after both Vite builds. Writes one finished HTML file per route, plus
+// 404.html, sitemap.xml, robots.txt and llms.txt.
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { buildPage } from "./page.mjs";
 
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
-import { dirname, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
+const DIST = join(ROOT, "dist");
+const app = await import(pathToFileURL(join(ROOT, "dist-server", "entry-server.js")).href);
 
-const __dirname = dirname(fileURLToPath(import.meta.url))
-const ROOT = join(__dirname, '..')
-const DIST = join(ROOT, 'dist')
+// The stylesheet goes in the page: one less round trip before anything shows.
+let template = readFileSync(join(DIST, "index.html"), "utf8");
+const link = template.match(/<link rel="stylesheet"[^>]*href="([^"]+)"[^>]*>/);
+if (!link) throw new Error("[prerender] stylesheet link not found");
+const css = readFileSync(join(DIST, link[1]), "utf8");
+template = template.replace(link[0], () => `<style>${css}</style>`);
+rmSync(join(DIST, link[1]));
 
-const { render, getPageMeta, ALL_ROUTES, SITE_URL } = await import(
-  join(ROOT, 'dist-server', 'entry-server.js')
-)
+const write = (path, file) => {
+  const html = buildPage(template, app, path);
+  const words = html.replace(/<(script|style)[\s\S]*?<\/\1>/g, "").replace(/<[^>]+>/g, " ");
+  if (/[\u2013\u2014]/.test(words)) throw new Error(`[prerender] a long dash slipped into ${path}`);
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, html);
+};
+for (const path of app.routes) write(path, join(DIST, path, "index.html"));
+write("/404/", join(DIST, "404.html"));
 
-const template = readFileSync(join(DIST, 'index.html'), 'utf-8')
+const url = p => app.SITE_URL + p;
+writeFileSync(join(DIST, "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${app.routes.map(p => `  <url><loc>${url(p)}</loc></url>`).join("\n")}\n</urlset>\n`);
+writeFileSync(join(DIST, "robots.txt"), `User-agent: *\nAllow: /\n\nSitemap: ${url("/sitemap.xml")}\n`);
+const s = app.site;
+writeFileSync(join(DIST, "llms.txt"), `# Cambria's Bistro
 
-const esc = (s) =>
-  String(s)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
+> Family owned Italian restaurant and bar at ${s.street}, ${s.city}, ${s.state} ${s.zip}.
 
-function headBlock(meta) {
-  const tags = [
-    `<link rel="canonical" href="${esc(meta.canonical)}" />`,
-    `<meta property="og:type" content="website" />`,
-    `<meta property="og:site_name" content="Cambria's Bistro" />`,
-    `<meta property="og:title" content="${esc(meta.title)}" />`,
-    `<meta property="og:description" content="${esc(meta.description)}" />`,
-    `<meta property="og:url" content="${esc(meta.canonical)}" />`,
-    `<meta property="og:image" content="${esc(meta.ogImage)}" />`,
-    `<meta property="og:locale" content="en_US" />`,
-    `<meta name="twitter:card" content="summary_large_image" />`,
-    `<meta name="twitter:title" content="${esc(meta.title)}" />`,
-    `<meta name="twitter:description" content="${esc(meta.description)}" />`,
-    `<meta name="twitter:image" content="${esc(meta.ogImage)}" />`,
-  ]
-  for (const node of meta.jsonLd) {
-    tags.push(
-      `<script type="application/ld+json">${JSON.stringify(node).replace(/</g, '\\u003c')}</script>`,
-    )
-  }
-  return tags.join('\n    ')
-}
+- Dining and takeout: ${s.phone}
+- Reservations, parties and catering: ${s.bookPhone}
+- Hours: Tuesday to Thursday 4 to 9 PM. Friday and Saturday noon to 9 PM. Sunday noon to 4 PM. Closed Monday.
 
-let count = 0
-for (const route of ALL_ROUTES) {
-  const meta = getPageMeta(route)
-  const appHtml = render(route)
+## Pages
+${app.routes.map(p => `- [${app.metaFor(p).name}](${url(p)}): ${app.metaFor(p).description}`).join("\n")}
 
-  const page = template
-    .replace(/<title>[\s\S]*?<\/title>/, `<title>${esc(meta.title)}</title>`)
-    .replace(
-      /<meta\s+name="description"[^>]*>/,
-      `<meta name="description" content="${esc(meta.description)}" />`,
-    )
-    .replace('<!--SEO_HEAD-->', headBlock(meta))
-    .replace('<div id="root"></div>', `<div id="root">${appHtml}</div>`)
+## Common questions
+${app.faqs.map(f => `- ${f.q} ${f.a}`).join("\n")}
 
-  const outPath = route === '/' ? join(DIST, 'index.html') : join(DIST, route, 'index.html')
-  mkdirSync(dirname(outPath), { recursive: true })
-  writeFileSync(outPath, page)
-  count++
-}
-
-const today = new Date().toISOString().slice(0, 10)
-const sitemap =
-  `<?xml version="1.0" encoding="UTF-8"?>\n` +
-  `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n` +
-  ALL_ROUTES.map((r) => {
-    const loc = `${SITE_URL}${r === '/' ? '/' : `${r}/`}`
-    const priority = r === '/' ? '1.0' : '0.8'
-    return `  <url>\n    <loc>${loc}</loc>\n    <lastmod>${today}</lastmod>\n    <changefreq>monthly</changefreq>\n    <priority>${priority}</priority>\n  </url>`
-  }).join('\n') +
-  `\n</urlset>\n`
-writeFileSync(join(DIST, 'sitemap.xml'), sitemap)
-
-const robots = `User-agent: *\nAllow: /\n\nSitemap: ${SITE_URL}/sitemap.xml\n`
-writeFileSync(join(DIST, 'robots.txt'), robots)
-
-console.log(`✓ Prerendered ${count} routes + sitemap.xml + robots.txt`)
+## Menu
+${app.menuGroups.map(g => `### ${g.title}\n${g.items.map(i => `- ${i.name}${i.price ? `, ${i.price}` : ""}${i.desc ? `. ${i.desc}` : ""}`).join("\n")}`).join("\n\n")}
+`);
+rmSync(join(ROOT, "dist-server"), { recursive: true, force: true });
+console.log(`[prerender] ${app.routes.length} pages, css inlined (${(css.length / 1024).toFixed(1)} KB)`);

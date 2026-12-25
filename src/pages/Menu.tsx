@@ -1,104 +1,62 @@
-import { company, menuGroups, type MenuGroup } from '../data/site'
-import Button from '../components/Button'
-import Backdrop from '../components/Backdrop'
-import WeeklyFeatures from '../components/WeeklyFeatures'
+import { Btn, DishName, Fork, Knife, money, Out, Pic } from "../components/ui";
+import { menuGroups, type MenuGroup } from "../data/menu";
+import { site } from "../data/site";
 
-function Group({ group }: { readonly group: MenuGroup }) {
+const soft = (s: string) => s.replace(/'/g, "’").replace(/"([^"]+)"/g, "“$1”");
+const price = (p?: string) => (p ? p.split("|").map(money) : []);
+
+function Group({ g }: { g: MenuGroup }) {
   return (
-    <section id={group.id} className="reveal scroll-mt-28 break-inside-avoid">
-      <h2 className="font-display text-headline-md text-ink">{group.title}</h2>
-      <span className="gold-rule mt-4 block w-[52px]" />
-      {group.note && <p className="mt-4 text-body-md italic text-ink-soft">{group.note}</p>}
-
-      <ul className="mt-6 space-y-5">
-        {group.items.map((it) => (
-          <li key={it.name} className={it.featured ? 'border-l-2 border-gold pl-4' : ''}>
-            <div className="flex items-baseline">
-              <h3 className={`font-display text-headline-sm ${it.featured ? 'text-oxblood' : 'text-ink'}`}>
-                {it.name}
-              </h3>
-              {it.price && (
-                <>
-                  <span className="menu-leader" />
-                  <span className="shrink-0 whitespace-nowrap font-sans text-[15px] font-semibold tracking-wide text-gold-deep">
-                    {it.price}
-                  </span>
-                </>
-              )}
-            </div>
-            {it.desc && <p className="mt-1.5 max-w-prose text-body-md text-ink-soft">{it.desc}</p>}
+    <section className={`course${g.id === "entrees" ? " wide" : ""}`} id={g.id} aria-labelledby={`${g.id}-h`} data-course>
+      <h2 id={`${g.id}-h`}><DishName name={g.title} /></h2>
+      {g.note && <p className="course-note">{soft(g.note)}</p>}
+      <ul>
+        {g.items.map(it => (
+          <li key={it.name}>
+            <h3><DishName name={it.name} /></h3>
+            {it.price && <b>{price(it.price).map(p => <span key={p}>{p}</span>)}</b>}
+            {it.desc && <p>{soft(it.desc.replace(" | ", ". "))}</p>}
           </li>
         ))}
       </ul>
-
-      {group.addOns && (
-        <p className="mt-6 border-t border-line pt-4 text-[14px] leading-relaxed text-ink-faint">
-          {group.addOns}
-        </p>
-      )}
+      {g.addOns && <p className="course-note">{soft(g.addOns)}</p>}
     </section>
-  )
+  );
 }
 
-export default function Menu() {
+const main = menuGroups.findIndex(g => g.id === "entrees");
+
+export function Menu() {
   return (
     <>
-      {/* ---------- HEADER ---------- */}
-      <section className="relative flex min-h-[48vh] items-end overflow-hidden bg-charcoal">
-        <Backdrop src="/images/fettuccine-pomodoro.webp" position="center 45%" />
-        <div className="container-x relative z-10 pt-36 pb-16 text-center">
-          <p className="eyebrow on-dark mx-auto">Made From Scratch</p>
-          <h1 className="mt-4 font-display text-display-lg-mobile text-cream md:text-display-lg">Our Menu</h1>
-          <p className="mx-auto mt-5 max-w-2xl text-body-lg text-cream-soft">
-            Italian classics and modern favorites, hand-made in our kitchen. Many dishes can be made
-            spicy or gluten-free, just ask your server.
-          </p>
+      <section className="menu-open cloth">
+        <div>
+          <h1>Come hungry.</h1>
+          <p>The names in script are family. Everything here is meant to be passed around.</p>
+          <p data-until="2027-01-20">A new menu lands in mid January. This is what we’re serving until then.</p>
+          <p className="links"><Btn href="/reservations/">Reserve a table</Btn><a className="more" href={site.phoneHref}>Call for takeout</a><Out className="more" href={site.doordash}>Order on DoorDash</Out></p>
+        </div>
+        <div className="menu-plates" aria-hidden="true">
+          <Fork /><Pic name="plate-bolognese" alt="" sizes="(max-width: 760px) 80vw, 42vw" eager high /><Knife />
         </div>
       </section>
-
-      {/* ---------- CATEGORY JUMP NAV ---------- */}
-      <nav className="sticky top-20 z-30 border-b border-line bg-crema/95 backdrop-blur-md" aria-label="Menu sections">
-        <div className="container-x flex gap-2 overflow-x-auto py-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {menuGroups.map((g) => (
-            <a
-              key={g.id}
-              href={`#${g.id}`}
-              className="shrink-0 whitespace-nowrap border border-line px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-soft transition-colors hover:border-gold hover:text-oxblood"
-            >
-              {g.title}
-            </a>
-          ))}
-        </div>
+      <nav className="index" aria-label="Menu sections" data-index>
+        <div>{menuGroups.map(g => <a key={g.id} href={`#${g.id}`}>{soft(g.title).replace("Papaw’s Stromboli Roll", "Stromboli").replace("Our Guests 10 & Under", "Kids")}</a>)}</div>
       </nav>
-
-      {/* ---------- THIS WEEK'S FEATURES (dated) ---------- */}
-      <WeeklyFeatures />
-
-      {/* ---------- MENU BODY ---------- */}
-      <section className="bg-crema py-16 md:py-20">
-        <div className="container-x">
-          <div className="gap-x-16 md:columns-2 [&>section]:mb-14">
-            {menuGroups.map((g) => (
-              <Group key={g.id} group={g} />
-            ))}
-          </div>
-
-          <p className="mx-auto mt-12 max-w-3xl border-t border-line pt-8 text-center text-[13px] text-ink-faint">
-            Consuming raw or undercooked meats, poultry, seafood, shellfish or eggs may increase your risk
-            of foodborne illness. Menu items may come in contact with or contain gluten, eggs, dairy, nuts
-            and other common allergens. Prices subject to change.
-          </p>
-
-          <div className="mt-12 flex flex-wrap items-center justify-center gap-4">
-            <Button href="/reservations" variant="oxblood">
-              Reserve a Table
-            </Button>
-            <Button href={company.doordashUrl} variant="gold-outline" external>
-              Order on DoorDash
-            </Button>
-          </div>
+      <div className="courses">
+        <div className="pair">{menuGroups.slice(0, main).map(g => <Group key={g.id} g={g} />)}</div>
+        <div className="mains"><Pic name="plate-gnocchi" alt="" className="mains-pic" sizes="(max-width: 760px) 50vw, 30vw" /><Group g={menuGroups[main]} /></div>
+        <div className="pair">{menuGroups.slice(main + 1).map(g => <Group key={g.id} g={g} />)}</div>
+      </div>
+      <section className="menu-end">
+        <Pic name="wine-selection" alt="Wine bottles lined up at Cambria’s bar" sizes="(max-width: 900px) 100vw, 50vw" />
+        <div>
+          <h2>Something to drink with that?</h2>
+          <p>There’s a full bar, Italian wine and local beer. Ask what’s pouring tonight.</p>
+          <p>Prices and dishes can change. If you have an allergy, tell your server before you order.</p>
+          <Btn href="/reservations/" light>Save me a seat</Btn>
         </div>
       </section>
     </>
-  )
+  );
 }

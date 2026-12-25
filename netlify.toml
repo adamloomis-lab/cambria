@@ -17,32 +17,22 @@
   to = "/.netlify/functions/reviews"
   status = 200
 
-# Old Events page was removed (no more private dining room); send any stale
-# links to Contact so they don't 404.
+# The old Events page is now Parties. Pages are real files, so anything else gets 404.html.
 [[redirects]]
   from = "/events"
-  to = "/contact/"
+  to = "/parties/"
   status = 301
   force = true
 [[redirects]]
   from = "/events/*"
-  to = "/contact/"
+  to = "/parties/"
   status = 301
   force = true
 
-# Prerendered per-route HTML is served directly (Netlify serves existing files
-# before applying this fallback). The fallback only catches client-side routes
-# that have no prerendered file.
-[[redirects]]
-  from = "/*"
-  to = "/index.html"
-  status = 200
-
 # Six-header security baseline (see feedback_security_headers_standard).
 # CSP tuned for Cambria's actual stack: self-hosted fonts + assets, the Contact
-# page Google Maps iframe, Netlify Forms POSTing to /, /api/reviews and
-# /accessibility-widget.js on-origin. Clarity hosts allowlisted proactively so
-# a future consent-gated add drops in without a CSP change.
+# page Google Maps iframe, Netlify Forms POSTing to /, the booking hub, and the
+# two ALM scripts Netlify adds to the page (Umami visitor counter, site credit).
 [[headers]]
   for = "/*"
   [headers.values]
@@ -50,7 +40,7 @@
     X-Content-Type-Options = "nosniff"
     Referrer-Policy = "strict-origin-when-cross-origin"
     Permissions-Policy = "accelerometer=(), autoplay=(self), camera=(), display-capture=(), encrypted-media=(), fullscreen=(self), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()"
-    Content-Security-Policy = "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'self'; script-src 'self' 'unsafe-inline' https://www.clarity.ms https://*.clarity.ms; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob: https:; media-src 'self' blob: data:; worker-src 'self' blob:; connect-src 'self' https://*.clarity.ms https://hub.cambriasbistro.com https://cambrias-hub.netlify.app; frame-src 'self' https://www.google.com https://maps.google.com; form-action 'self'"
+    Content-Security-Policy = "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'self'; script-src 'self' 'unsafe-inline' https://umami-production-8669.up.railway.app https://adamloomismarketing.com; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob: https:; media-src 'self' blob: data:; worker-src 'self' blob:; connect-src 'self' https://umami-production-8669.up.railway.app https://hub.cambriasbistro.com https://cambrias-hub.netlify.app; frame-src 'self' https://www.google.com https://maps.google.com; form-action 'self'"
 
 [[headers]]
   for = "/assets/*"
@@ -58,11 +48,11 @@
     Cache-Control = "public, max-age=31536000, immutable"
 
 [[headers]]
-  for = "/images/*"
+  for = "/img/*"
   [headers.values]
     Cache-Control = "public, max-age=2592000"
 
 [[headers]]
-  for = "/videos/*"
+  for = "/fonts/*"
   [headers.values]
     Cache-Control = "public, max-age=2592000"

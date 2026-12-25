@@ -1,289 +1,164 @@
-import type { CSSProperties } from 'react'
-import { Link } from 'wouter'
-import { Phone, CalendarHeart, MapPin } from 'lucide-react'
-import { company, nyeDinner, aboutParagraphs, featurePillars, featuredShowcase, barHighlights } from '../data/site'
-import HeroSlideshow from '../components/HeroSlideshow'
-import Button from '../components/Button'
-import MagneticHover from '../components/MagneticHover'
-import SectionHeading from '../components/SectionHeading'
-import Divider from '../components/Divider'
-import Reviews from '../components/Reviews'
-import NyeFeature, { useNyeLive } from '../components/NyeFeature'
-import HolidayHours, { useHolidayHours } from '../components/HolidayHours'
-import WeeklyFeatures from '../components/WeeklyFeatures'
+import { Btn, Call, DishName, Fork, HolidayHours, Hours, Knife, Logo, Out, Pic, Quote, item } from "../components/ui";
+import { coming, family, nights, reviews, site } from "../data/site";
 
-// Appetizing food shots that cross-fade behind the hero for gentle movement.
-const heroImages = [
-  { src: '/images/gnocchi-spinach-parmesan.webp', position: 'center 50%' },
-  { src: '/images/ravioli-sundried-cream.webp', position: 'center 48%' },
-  { src: '/images/spaghetti-pomodoro.webp', position: 'center 55%' },
-  { src: '/images/tortellini-vodka.webp', position: 'center 55%' },
-  { src: '/images/fettuccine-pomodoro.webp', position: 'center 50%' },
-  { src: '/images/stuffed-shells.webp', position: 'center 55%' },
-]
+const kids = family.filter(p => p.kid);
+const [nonna, ...rest] = family;
 
-// Small hero link down to the New Year's Eve section. Rendered twice with
-// opposite breakpoints: above the headline on phones, under the buttons on
-// larger screens.
-function NyeHeroLink({ className }: { readonly className: string }) {
+function Seat({ p, on }: { p: (typeof family)[number]; on?: boolean }) {
+  const it = item(p.dish);
   return (
-    <a
-      href="#new-years-eve"
-      className={`items-center justify-center gap-x-2.5 border border-gold/50 bg-charcoal/55 px-4 py-2.5 font-sans text-[11px] font-semibold uppercase tracking-[0.12em] text-cream backdrop-blur-sm transition-colors hover:border-gold hover:bg-charcoal/75 sm:gap-x-3 sm:px-5 sm:py-3 sm:text-[12px] sm:tracking-[0.16em] ${className}`}
-    >
-      <span className="text-gold-soft">{nyeDinner.title}</span>
-      <span aria-hidden="true" className="h-1 w-1 shrink-0 rounded-full bg-gold" />
-      <span>
-        Dec 31<span className="hidden sm:inline"> · {nyeDinner.hours}</span>
-      </span>
-      <span aria-hidden="true">↓</span>
-    </a>
-  )
+    <button type="button" className={`seat${p.kid ? " kid" : ""}`} aria-pressed={!!on}
+      data-seat={JSON.stringify({ n: p.name, d: p.dish.replace(/'/g, "’"), p: it.price, t: (it.desc ?? "").replace(" | ", ". ").replace(/'/g, "’"), l: p.line })}>
+      <i className="chair" aria-hidden="true" /><i className="side" aria-hidden="true" />
+      <span className="tent script">{p.name}</span>
+    </button>
+  );
 }
 
-export default function Home() {
-  const nyeLive = useNyeLive()
-  const holidayLive = useHolidayHours().length > 0
+export function Home() {
+  const first = item(nonna.dish);
+  const top = rest.slice(0, 7);
+  const bottom = rest.slice(7);
   return (
     <>
-      {/* ---------- HERO ---------- */}
-      <section className="relative flex min-h-[92vh] items-center overflow-hidden">
-        <HeroSlideshow images={heroImages} />
-        <div className="container-x relative z-10 w-full pt-24 text-center">
-          {/* Phones get the New Year's Eve link first, so it never sits under the action bar. */}
-          {nyeLive && <NyeHeroLink className="rise mb-6 inline-flex sm:hidden" />}
-          <p className="eyebrow on-dark mx-auto rise">Downtown Wadsworth · Italian Bistro & Bar</p>
-          <h1 className="rise rise-1 mx-auto mt-6 max-w-4xl font-display text-display-lg-mobile text-cream md:text-display-xl">
-            Time-Honored Favorites,
-            <span className="block italic text-gold-soft">Today&rsquo;s Brightest Flavors</span>
-          </h1>
-          <p className="rise rise-2 mx-auto mt-7 max-w-xl text-body-lg text-cream-soft">
-            A family-owned Italian bistro where old-world recipes meet the warmth of a modern grill and
-            pub, in the heart of Main Street.
-          </p>
-          <div className="rise rise-3 mt-9 flex flex-wrap items-center justify-center gap-4">
-            <MagneticHover>
-              <Button href="/menu" variant="cream">
-                View the Menu
-              </Button>
-            </MagneticHover>
-            <MagneticHover>
-              <Button href="/reservations" variant="ghost">
-                Reserve a Table
-              </Button>
-            </MagneticHover>
-          </div>
-          {nyeLive && <NyeHeroLink className="rise rise-4 mt-8 hidden sm:inline-flex" />}
+      <section className="table-hero cloth">
+        <div className="others" aria-hidden="true">
+          <Pic name="plate-cutlet" alt="" className="pl p1" sizes="(max-width: 760px) 50vw, 32vw" eager />
+          <Pic name="plate-gnocchi" alt="" className="pl p2" sizes="(max-width: 760px) 55vw, 32vw" eager />
+          <Pic name="plate-bolognese" alt="" className="pl p3" sizes="(max-width: 760px) 60vw, 34vw" eager high />
+          <Pic name="plate-spaghetti" alt="" className="pl p4" sizes="(max-width: 760px) 55vw, 28vw" eager />
         </div>
+        <div className="setting">
+          <Fork />
+          <div className="china crest">
+            <h1><Logo /><span className="sr">Cambria’s Bistro. </span><span className="crest-line">Family Italian in downtown Wadsworth</span></h1>
+          </div>
+          <Knife />
+        </div>
+        <form className="tent-card" action="/reservations/" method="get" data-card>
+          <label htmlFor="card-name">This one’s yours. Put your name on it.</label>
+          <input id="card-name" className="script" type="text" maxLength={24} autoComplete="given-name" placeholder="Your name" data-name />
+          <div className="card-row">
+            <label className="sr" htmlFor="card-party">How many people</label>
+            <select id="card-party" name="party" defaultValue="2">
+              {Array.from({ length: site.maxOnline }, (_, i) => <option key={i} value={i + 1}>{i ? `${i + 1} people` : "Just me"}</option>)}
+            </select>
+            <button className="btn" type="submit">Find a table</button>
+          </div>
+        </form>
+        <p className="now"><span data-status>Family Italian on Main Street in downtown Wadsworth</span></p>
       </section>
 
-      {/* ---------- THIS WEEK'S FEATURES (dated; gone on hideOn) ---------- */}
-      <WeeklyFeatures withMenuLink />
-
-      {/* ---------- NEW YEAR'S EVE (dated; hides itself after Dec 31) ---------- */}
-      {nyeLive && <NyeFeature />}
-
-      {/* ---------- HOLIDAY HOURS (hides itself after Jan 1) ---------- */}
-      {holidayLive && (
-        <section id="holiday-hours" aria-labelledby="holiday-title" className="scroll-mt-20 border-b border-line bg-crema py-20 md:py-24">
-          <div className="container-x grid items-start gap-10 lg:grid-cols-2 lg:gap-16">
-            <div className="reveal">
-              <h2 id="holiday-title" className="font-display text-headline-lg text-ink md:text-[44px]">
-                Holiday hours
-              </h2>
-              <p className="mt-6 max-w-lg text-body-lg text-ink-soft">
-                Planning a visit over the holidays? Here is when we are open and closed through New Year&rsquo;s Day.
-                Online reservations follow these hours.
-              </p>
-              <div className="mt-8">
-                <Button href="/reservations" variant="oxblood">
-                  Reserve a Table
-                </Button>
-              </div>
-            </div>
-            <div className="reveal border border-line bg-paper px-7 py-5">
-              <HolidayHours heading={false} />
-            </div>
-          </div>
-        </section>
-      )}
-
-      {/* ---------- ABOUT TEASER ---------- */}
-      <section className="bg-crema py-24 md:py-28">
-        <div className="container-x grid items-center gap-14 lg:grid-cols-2">
-          <div className="reveal">
-            <p className="eyebrow">Our Story</p>
-            <h2 className="mt-4 font-display text-headline-lg text-ink md:text-[44px]">
-              A family table in downtown Wadsworth
-            </h2>
-            <span className="gold-rule mt-6 block w-[64px]" />
-            <p className="mt-7 text-body-lg text-ink-soft">{aboutParagraphs[0]}</p>
-            <p className="mt-4 text-body-md text-ink-soft">{aboutParagraphs[2]}</p>
-            <Link
-              href="/about"
-              className="mt-8 inline-block text-[12px] font-semibold uppercase tracking-[0.18em] text-gold-deep transition-colors hover:text-oxblood"
-            >
-              Read Our Story →
-            </Link>
-          </div>
-          <div className="reveal relative">
-            <div className="elegant-img relative aspect-[4/5]">
-              <div className="parallax absolute -inset-y-[8%] inset-x-0" style={{ ['--p-amt']: '36px' } as CSSProperties}>
-                <img
-                  src="/images/patio-cavatappi.webp"
-                  alt="A bowl of pasta on Cambria's patio, with downtown Wadsworth in the background"
-                  loading="lazy"
-                  className="h-full w-full object-cover"
-                />
-              </div>
-            </div>
-            <span className="pointer-events-none absolute -bottom-3 -right-3 hidden h-24 w-24 border-b border-r border-gold md:block" />
-          </div>
-        </div>
-      </section>
-
-      <Divider />
-
-      {/* ---------- PILLARS ---------- */}
-      <section className="bg-crema pb-24 pt-16 md:pb-28">
-        <div className="container-x">
-          <div className="reveal-group grid gap-10 md:grid-cols-3">
-            {featurePillars.map((f) => (
-              <div key={f.title} className="text-center md:text-left">
-                <h3 className="font-display text-headline-sm text-ink">{f.title}</h3>
-                <span className="gold-rule mx-auto mt-4 block w-[44px] md:mx-0" />
-                <p className="mt-4 text-body-md text-ink-soft">{f.blurb}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ---------- FEATURED MENU (dark) ---------- */}
-      <section className="bg-charcoal py-24 md:py-28">
-        <div className="container-x">
-          <SectionHeading
-            tone="dark"
-            eyebrow="From the Kitchen"
-            title="An Exquisite Menu"
-            intro="A handful of guest favorites, all made from scratch. Italian classics beside today's brightest flavors."
-          />
-          <div className="reveal-group mt-14 grid gap-6 md:grid-cols-3">
-            {featuredShowcase.map((s) => (
-              <div key={s.src} className="elegant-img group aspect-[5/4]">
-                <img
-                  src={s.src}
-                  alt={s.alt}
-                  loading="lazy"
-                  className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
-                  style={{ objectPosition: s.pos }}
-                />
-              </div>
-            ))}
-          </div>
-          <div className="mt-12 text-center">
-            <Button href="/menu" variant="ghost">
-              See the Full Menu
-            </Button>
-          </div>
-        </div>
-      </section>
-
-      {/* ---------- BAR & CELLAR ---------- */}
-      <section className="bg-crema py-24 md:py-28">
-        <div className="container-x">
-          <SectionHeading
-            eyebrow="Bar & Cellar"
-            title="A proper drink to go with it"
-            intro="A full bar of hand-built cocktails, a curated Italian wine list, and cold draughts, poured the way they should be."
-          />
-          <div className="reveal-group mt-14 grid gap-8 md:grid-cols-3">
-            {barHighlights.map((b) => (
-              <article key={b.title} className="border-t border-gold/60 pt-6">
-                <div className="elegant-img aspect-[4/5]">
-                  <img
-                    src={b.img}
-                    alt={b.title}
-                    loading="lazy"
-                    className="h-full w-full object-cover"
-                    style={{ objectPosition: b.pos ?? 'center' }}
-                  />
+      <section className="nights" id="events" aria-labelledby="events-h">
+        <Pic name="cocktail-mule" alt="A cold mule in a copper mug with cucumber and lime" className="nights-pic" sizes="(max-width: 900px) 100vw, 34vw" />
+        <div>
+          <h2 id="events-h">Coming up at Cambria’s</h2>
+          <ol className="coming" data-coming>
+            {coming.map(c => (
+              <li key={c.title} data-until={c.until}>
+                <p className="coming-day">{c.big}</p>
+                <div>
+                  <h3>{c.title}</h3>
+                  <p className="coming-when">{c.when}</p>
+                  <p>{c.text}</p>
+                  {c.link && <a className="more" href={c.link.href}>{c.link.label}</a>}
                 </div>
-                <h3 className="mt-5 font-display text-headline-sm text-ink">{b.title}</h3>
-                <p className="mt-2 text-body-md text-ink-soft">{b.desc}</p>
-              </article>
+              </li>
             ))}
-          </div>
+          </ol>
+          <h3 className="weekly">And every week</h3>
+          <ol className="night-list">
+            {nights.map(n => (
+              <li key={n.day} data-night={n.dow}>
+                <h4>{n.day}</h4>
+                <div><p className="night-name">{n.name}, {n.when}</p><p>{n.text}</p><p className="night-next" data-next /></div>
+                <b>{n.price}</b>
+              </li>
+            ))}
+          </ol>
         </div>
       </section>
 
-      {/* ---------- TESTIMONIALS (live from Google Places) ---------- */}
-      <Reviews />
-
-      {/* ---------- EVENTS NOTE ---------- */}
-      <section className="bg-charcoal py-20 md:py-24">
-        <div className="container-x text-center">
-          <p className="eyebrow on-dark mx-auto reveal">Private Events</p>
-          <h2 className="reveal mt-4 font-display text-headline-lg text-cream md:text-[40px]">
-            Celebrate with us
-          </h2>
-          <span className="gold-rule centered mx-auto mt-6 block w-[64px]" />
-          <p className="reveal mx-auto mt-7 max-w-2xl text-body-lg text-cream-soft">
-            Rehearsal dinners, showers, birthdays, business gatherings, celebrations of life
-            and holiday parties: we host private events right here at Cambria&rsquo;s. If you&rsquo;re
-            interested in hosting one with us, please get in touch.
-          </p>
-          <div className="reveal mt-8">
-            <Button href="/contact" variant="cream">
-              Contact Us
-            </Button>
+      <section className="family" aria-labelledby="fam">
+        <div className="long" data-long>
+          <div className="row row-top">{top.map(p => <Seat key={p.name} p={p} />)}</div>
+          <div className="head"><Seat p={nonna} on /></div>
+          <div className="middle">
+            <div className="mid-copy">
+              <h2 id="fam">Everybody brought something.</h2>
+              <p>Most of our menu is named after family. Tap a place card to see what they put on the table.</p>
+            </div>
+            <div className="china dish" aria-live="polite" data-dish>
+              <div>
+                <h3 data-d><DishName name={nonna.dish} /></h3>
+                <p data-t>{first.desc}</p>
+                <b data-p>{first.price}</b>
+              </div>
+            </div>
+            <div className="mid-side">
+              <p className="says" data-l>{nonna.line}</p>
+              <Btn href="/menu/">See the whole menu</Btn>
+            </div>
           </div>
+          <div className="row row-bottom">
+            {bottom.map(p => <Seat key={p.name} p={p} />)}
+          </div>
+          <a className="seat you" href="/reservations/"><i className="chair" aria-hidden="true" /><i className="side" aria-hidden="true" /><span className="tent script" data-you="You">You</span></a>
+        </div>
+        <p className="sr">{kids.map(k => k.name).join(", ")} order from the 10 and under menu.</p>
+      </section>
+
+      <section className="notes cloth" aria-labelledby="notes-h">
+        <h2 id="notes-h">What guests say</h2>
+        <Quote r={reviews.kevin} className="n1" />
+        <Quote r={reviews.jason} className="n2" />
+        <Quote r={reviews.sarah} className="n3" />
+        <Quote r={reviews.kelly} className="n4" />
+        <p className="notes-more"><Out className="more" href="https://www.google.com/maps?cid=10038780829249338767">Read more on Google</Out></p>
+      </section>
+
+      <section className="pass" aria-labelledby="pass-h">
+        <h2 id="pass-h">Try some of mine.</h2>
+        <div className="belt" data-belt>
+          {[
+            ["plate-ravioli-cream", "Ravioli in a cream sauce with sun dried tomatoes and grilled bread"],
+            ["plate-salad", "Arugula salad with strawberries, red onion and crumbled cheese"],
+            ["plate-ravioli-bolognese", "Ravioli under a thick meat sauce with parsley"],
+            ["plate-peas", "Wide noodles with peas, basil and grilled bread"],
+            ["plate-spaghetti", "Spaghetti in tomato sauce with basil and garlic bread"],
+            ["plate-cutlet", "Breaded cutlets in marinara with parsley"],
+            ["plate-gnocchi", "Gnocchi with spinach and shaved parmesan"],
+          ].map(([n, a]) => <Pic key={n} name={n} alt={a} sizes="(max-width: 760px) 62vw, 27vw" />)}
+        </div>
+        <div className="pass-foot">
+          <p>Order a few plates, put them in the middle and see who reaches first. Pastas start at $12.49.</p>
+          <Btn href="/menu/" light>Pick your favorites</Btn>
         </div>
       </section>
 
-      {/* ---------- CTA BAND (oxblood) ---------- */}
-      <section className="bg-oxblood py-20 md:py-24">
-        <div className="container-x text-center">
-          <h2 className="font-display text-headline-lg text-on-oxblood md:text-[40px]">
-            Experience the art of dining
-          </h2>
-          <p className="mx-auto mt-4 max-w-xl text-body-lg text-cream-soft">
-            Whether it&rsquo;s an intimate dinner or a grand celebration, your table is waiting.
-          </p>
-          <div className="mx-auto mt-10 grid max-w-2xl gap-5 sm:grid-cols-2">
-            <a href={company.phoneHref} className="group border border-cream/25 p-7 transition-colors hover:border-gold">
-              <Phone size={22} className="mx-auto text-gold-soft" />
-              <p className="mt-3 text-label-sm uppercase tracking-[0.2em] text-cream-soft">Dining</p>
-              <p className="mt-1 font-display text-headline-md text-cream">{company.phone}</p>
-            </a>
-            <a href={company.eventsPhoneHref} className="group border border-cream/25 p-7 transition-colors hover:border-gold">
-              <CalendarHeart size={22} className="mx-auto text-gold-soft" />
-              <p className="mt-3 text-label-sm uppercase tracking-[0.2em] text-cream-soft">Reservations & Catering</p>
-              <p className="mt-1 font-display text-headline-md text-cream">{company.eventsPhone}</p>
-            </a>
-          </div>
+      <section className="bring" aria-labelledby="bring-h">
+        <Pic name="interior-engaged" alt="Long tables with white cloths set for a party inside Cambria’s" sizes="100vw" className="bring-pic" />
+        <div className="bring-copy">
+          <h2 id="bring-h">Bring everyone.</h2>
+          <p>Showers, rehearsal dinners, birthdays, the lunch after a funeral. Tell us how many and we’ll set the table.</p>
+          <Btn href="/parties/">Plan a party</Btn>
         </div>
       </section>
 
-      <section aria-labelledby="parking-title" className="bg-cream py-14 md:py-20">
-        <div className="container-x flex flex-col items-center gap-7 text-center lg:flex-row lg:justify-between lg:gap-14 lg:text-left">
-          <div className="max-w-2xl">
-            <p className="eyebrow inline-flex items-center gap-2">
-              <MapPin size={16} aria-hidden="true" /> {company.address.street} · Wadsworth
-            </p>
-            <h2 id="parking-title" className="mt-3 font-display text-headline-lg text-ink md:text-[40px]">
-              Parking Made Easy
-            </h2>
-            <p className="mt-4 text-body-lg text-ink-soft">
-              Planning your visit? Our free interactive parking map helps you find nearby parking,
-              check construction updates, get walking directions and even remember where you parked.
-            </p>
+      <section className="come" aria-labelledby="come-h">
+        <Pic name="storefront" alt="The front of Cambria’s Bistro, with a dark awning and red umbrellas on Main Street" sizes="(max-width: 900px) 100vw, 55vw" className="come-pic" />
+        <div className="come-copy">
+          <h2 id="come-h">Your chair’s still open<span data-comma-name />.</h2>
+          <p>We’re at {site.street} in downtown Wadsworth. Park on the street or in one of the public lots nearby.</p>
+          <div className="links">
+            <Btn href="/reservations/" light>Reserve a table</Btn>
+            <Out className="more" href={site.directions}>Get directions</Out>
+            <Out className="more" href={site.parking}>See where to park</Out>
           </div>
-          <Button href="https://parkwadsworth.com/?destination=cambria" external className="shrink-0">
-            Find Parking Near Us
-          </Button>
+          <div className="come-hours"><Hours /><HolidayHours /></div>
+          <p>Rather call? <Call /></p>
         </div>
       </section>
     </>
-  )
+  );
 }

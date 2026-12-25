@@ -5,7 +5,7 @@
       "name": "cambria",
       "runtimeExecutable": "npm",
       "runtimeArgs": ["run", "preview"],
-      "port": 5198
+      "port": 5231
     }
   ]
 }
