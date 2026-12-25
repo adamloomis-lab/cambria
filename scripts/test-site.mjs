@@ -21,6 +21,7 @@ async function open(path, { when, feed, ...opts } = {}) {
   });
   await p.route("**/*", r => {
     if (r.request().method() !== "POST") return r.fallback();
+    if (/umami/.test(r.request().url())) return r.fulfill({ body: "" }); // the visitor counter, live site only
     if (/hub/.test(r.request().url())) return r.fallback();
     sent.push({ body: r.request().postData() });
     return net.post === "down" ? r.abort() : r.fulfill({ status: net.post, body: "" });

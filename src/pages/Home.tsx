@@ -137,7 +137,7 @@ export function Home() {
       </section>
 
       <section className="bring" aria-labelledby="bring-h">
-        <Pic name="interior-engaged" alt="Long tables with white cloths set for a party inside Cambria’s" sizes="100vw" className="bring-pic" />
+        <Pic name="interior-bar" alt="A big group sharing a long table in the dining room at Cambria’s" sizes="100vw" className="bring-pic" />
         <div className="bring-copy">
           <h2 id="bring-h">Bring everyone.</h2>
           <p>Showers, rehearsal dinners, birthdays, the lunch after a funeral. Tell us how many and we’ll set the table.</p>

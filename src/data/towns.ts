@@ -69,7 +69,7 @@ export const towns: Town[] = [
     slug: "medina", name: "Medina", miles: "12",
     route: "Take State Route 57 south, then College Street into downtown Wadsworth.",
     title: "Italian restaurant near Medina, Ohio",
-    description: "Cambria’s Bistro is about 12 miles south of Medina on Route 57. Italian family recipes, wine and private parties in Wadsworth.",
+    description: "Cambria’s Bistro is about 12 miles south of Medina on Route 57. Italian family recipes, wine and parties in Wadsworth.",
     h1: "Medina, there’s another square meal.",
     lede: "You’ve got the square. We’ve got Main Street, about twelve miles down Route 57.",
     heading: "Make an evening of it",

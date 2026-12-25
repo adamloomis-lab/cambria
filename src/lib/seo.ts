@@ -8,7 +8,7 @@ type Meta = { title: string; description: string; name: string; noindex?: boolea
 const metas: Record<string, Meta> = {
   "/": { name: "Home", title: "Cambria’s Bistro | Italian Restaurant in Wadsworth, Ohio", description: "Family owned Italian restaurant and bar at 132 Main St in downtown Wadsworth, Ohio. Nonna’s lasagna, stuffed shells, stromboli, wine and cocktails. Book a table." },
   "/menu/": { name: "Menu", title: "Menu and Prices | Cambria’s Bistro, Wadsworth OH", description: "See the full Cambria’s Bistro menu with prices: lasagna, stuffed shells, carbonara, stromboli, flatbreads, burgers, kids meals and dessert in Wadsworth, Ohio." },
-  "/parties/": { name: "Parties", title: "Private Parties and Catering in Wadsworth | Cambria’s Bistro", description: "Host a shower, rehearsal dinner, birthday or luncheon at Cambria’s Bistro in Wadsworth, Ohio, or have us cater your place. Send your date and headcount." },
+  "/parties/": { name: "Parties", title: "Parties and Catering in Wadsworth | Cambria’s Bistro", description: "Host a shower, rehearsal dinner, birthday or luncheon at Cambria’s Bistro in Wadsworth, Ohio, or have us cater your place. Send your date and headcount." },
   "/about/": { name: "Our story", title: "Our Story | Cambria’s Bistro, Downtown Wadsworth", description: "How Roni and Sean Kemmerer turned a downtown Wadsworth wine bar into Cambria’s Bistro, a family Italian restaurant with recipes Roni grew up on." },
   "/contact/": { name: "Visit", title: "Hours, Parking and Directions | Cambria’s Bistro Wadsworth", description: "Find Cambria’s Bistro at 132 Main St, Wadsworth, OH 44281. Hours, holiday hours, parking, directions and phone numbers, plus an easy way to send us a note." },
   "/reservations/": { name: "Reservations", title: "Reserve a Table | Cambria’s Bistro, Wadsworth Ohio", description: "Request a table for up to 10 at Cambria’s Bistro in downtown Wadsworth. See open times for your day, or call (330) 331-5282 for bigger groups." },
@@ -29,7 +29,7 @@ const ID = `${SITE_URL}/#restaurant`;
 
 const restaurant = {
   "@type": "Restaurant", "@id": ID, name: plain(site.name), url: `${SITE_URL}/`,
-  image: [`${SITE_URL}/og.jpg`, `${SITE_URL}/img/interior-engaged-1400.webp`],
+  image: [`${SITE_URL}/og.jpg`, `${SITE_URL}/img/interior-bar-1400.webp`],
   logo: `${SITE_URL}/apple-touch-icon.png`, telephone: "+1-330-331-5357", priceRange: "$$",
   servesCuisine: ["Italian", "American"], description: plain(metas["/"].description),
   hasMenu: `${SITE_URL}/menu/`, acceptsReservations: `${SITE_URL}/reservations/`,

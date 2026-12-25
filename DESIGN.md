@@ -51,3 +51,4 @@ The page reads special days from Cambria's Hub (`/api/site-feed`) and falls back
 - Plates are squared up to true circles in `scripts/cutouts.mjs`. The yellow tortellini plate is retired because the photo crops both sides.
 - The cookie bar shows after some scrolling and hides whenever a form is in view. While it is up, the footer gets extra room so no link sits under it.
 - The home top bar hides the logo until the plate's logo scrolls away. The audit tool counts that as one hidden text item. It is deliberate, and the logo returns on scroll.
+- There is no private room any more (Adam, December 25, 2026). Parties are set up in the main dining room, so no copy or photo should suggest a separate room.

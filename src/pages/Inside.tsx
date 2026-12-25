@@ -9,16 +9,16 @@ export function Parties() {
       <section className="party-open">
         <h1>Bring the whole family. We’ll find the chairs.</h1>
         <p className="links"><Btn href="#ask" light>Plan a party</Btn><Call book /></p>
-        <Pic name="interior-engaged" alt="Two long tables set for an engagement party, with gold balloons on the wall" sizes="100vw" eager high />
+        <Pic name="interior-bar" alt="A big group sharing a long table in the dining room at Cambria’s" sizes="100vw" eager high />
       </section>
       <section className="party-why cloth">
         <div>
           <h2>You handle the guest list</h2>
-          <p>Rehearsal dinners, showers, birthdays, office parties and celebrations of life. Tell us the date and the headcount, and we’ll talk through food, drinks and how you want the room.</p>
+          <p>Rehearsal dinners, showers, birthdays, office parties and celebrations of life. We set your group up right in our dining room. Tell us the date and the headcount, and we’ll talk through food, drinks and tables.</p>
           <p>Hosting somewhere else? We cater too. Ask us about trays and buffets for your place.</p>
           <p>In a hurry? Call the party line at <Call book />.</p>
         </div>
-        <Pic name="event-table-long" alt="A long buffet table set up for a party" sizes="(max-width: 900px) 100vw, 45vw" />
+        <Pic name="patio-sliders" alt="Sliders and fries on a patio table at Cambria’s" sizes="(max-width: 900px) 100vw, 45vw" />
       </section>
       <section className="party-said">
         <h2 className="sr">What party hosts say</h2>
@@ -28,7 +28,7 @@ export function Parties() {
         <div className="ask-side">
           <h2>Tell us about it</h2>
           <p>Not sure of the details yet? Send what you know. We’ll get back to you to work out the rest.</p>
-          <Pic name="event-space" alt="Tables dressed in white cloths beside a brick wall covered in framed photos" sizes="(max-width: 900px) 100vw, 40vw" className="ask-pic" />
+          <Pic name="cake-strawberry" alt="A slice of strawberry layer cake with frosting" sizes="(max-width: 900px) 100vw, 40vw" className="ask-pic" />
         </div>
         <form name="catering" method="POST" action="/parties/" data-netlify="true" netlify-honeypot="bot-field" data-form className="paper">
           <input type="hidden" name="form-name" value="catering" /><Trap />
@@ -53,7 +53,7 @@ export function About() {
     <>
       <section className="story-open cloth">
         <h1>Roni always wanted a restaurant.</h1>
-        <Pic name="interior-bar" alt="A busy night in the dining room at Cambria’s, under a photo of the Colosseum" sizes="(max-width: 900px) 100vw, 60vw" eager high />
+        <Pic name="event-space" alt="Tables dressed in white cloths beside a brick wall covered in framed photos" sizes="(max-width: 900px) 100vw, 60vw" eager high />
       </section>
       <section className="story cloth">
         <div className="story-a">
@@ -122,7 +122,7 @@ export function Contact() {
         <div className="ask-side"><h2>Drop us a line</h2><p>Questions, compliments, something you left under the table. For tonight’s dinner, calling is quicker: <Call /></p></div>
         <form name="contact" method="POST" action="/contact/" data-netlify="true" netlify-honeypot="bot-field" data-form className="paper">
           <input type="hidden" name="form-name" value="contact" /><Trap />
-          <Pick name="subject" legend="What’s it about?" options={["General Question", "Private Event", "Catering", "Feedback"]} />
+          <Pick name="subject" legend="What’s it about?" options={["General Question", "Party or event", "Catering", "Feedback"]} />
           <Field name="name" label="Your name" auto="name" required />
           <Field name="phone" label="Phone" type="tel" auto="tel" half /><Field name="email" label="Email" type="email" auto="email" half required />
           <Field name="message" label="Your message" area required />
