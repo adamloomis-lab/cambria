@@ -142,13 +142,13 @@ export function Reservations() {
           {Array.from({ length: site.maxOnline }, (_, i) => <span key={i} className={i === 2 || i === 7 ? "in" : ""}><i className="chair" /><i className="side" /></span>)}
           <span className="tent script" data-you="Your table">Your table</span>
         </div>
-        <p>More than {site.maxOnline} of you? Call <Call book /> or <a href="/parties/">plan a party</a>.</p>
+        <p>More than <span data-most>{site.maxOnline}</span> of you? Call <Call book /> or <a href="/parties/">plan a party</a>.</p>
       </div>
       <form className="paper" data-book={site.hub} noValidate={false}>
         <noscript><p>Booking online needs JavaScript. Please call {site.bookPhone} and we’ll set you up.</p></noscript>
         <Trap />
         <fieldset className="pick count"><legend>How many people?</legend>
-          <div>{Array.from({ length: site.maxOnline }, (_, i) => <label key={i}><input type="radio" name="party" value={i + 1} defaultChecked={i === 1} /><span>{i + 1}</span></label>)}</div>
+          <div data-count>{Array.from({ length: site.maxOnline }, (_, i) => <label key={i}><input type="radio" name="party" value={i + 1} defaultChecked={i === 1} /><span>{i + 1}</span></label>)}</div>
         </fieldset>
         <div className="field"><label htmlFor="f-date">What day?</label><input id="f-date" name="date" type="date" required /></div>
         <fieldset className="pick times"><legend>What time?</legend><p data-times-note role="status">Pick a day to see open times.</p><div data-times /></fieldset>

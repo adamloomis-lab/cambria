@@ -1,5 +1,5 @@
 // The only script on the site. Pages are complete without it.
-import { addDays, clock, closureNotice, dow, longDate, nextOpen, now, shortDate, span, SPECIALS, statusLine, WEEK, winFor, type Special } from "../lib/hours";
+import { addDays, clock, closureNotice, dow, fromHub, longDate, mins, nextOpen, now, shortDate, span, SPECIALS, statusLine, WEEK, winFor, type HubWindow, type Special } from "../lib/hours";
 
 const $ = <T extends HTMLElement = HTMLElement>(s: string, r: ParentNode = document) => r.querySelector<T>(s);
 const $$ = <T extends HTMLElement = HTMLElement>(s: string, r: ParentNode = document) => [...r.querySelectorAll<T>(s)];
@@ -96,21 +96,30 @@ paintHours();
 setInterval(paintHours, 60_000);
 $$("[data-year]").forEach(e => (e.textContent = now().iso.slice(0, 4)));
 
-// The restaurant's own booking system has the last word on special days.
+// The Hub has the last word on hours, special days, party size and events. What's built
+// into the page is only there until the Hub answers, or if it can't.
 type HubEvent = { title: string; date: string; start_time: string; end_time: string; description: string };
-type Feed = { events?: HubEvent[]; special_hours?: { date: string; closed: boolean; windows: { open: string; close: string }[]; reason: string }[] };
-const mins = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+type Feed = {
+  events?: HubEvent[]; hours?: { dow: number; windows: HubWindow[] }[]; booking?: { max_party_online?: number };
+  special_hours?: { date: string; closed: boolean; windows: HubWindow[]; reason: string }[];
+};
+let asked = 0;
 const idle = (f: () => void) => ("requestIdleCallback" in window ? requestIdleCallback(f, { timeout: 4000 }) : setTimeout(f, 1200));
-idle(async () => {
+async function readHub() {
+  asked = Date.now();
   try {
-    const f = (await (await fetch(`${HUB}/api/site-feed`)).json()) as Feed;
-    const byDate = new Map(SPECIALS.map(s => [s.date, s]));
-    for (const s of f.special_hours ?? []) {
-      const w = s.windows?.[0];
-      if (!s.closed && !w) continue;
-      byDate.set(s.date, { date: s.date, win: s.closed ? null : { open: mins(w.open), close: mins(w.close) }, label: byDate.get(s.date)?.label ?? "" });
-    }
-    specials = [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date));
+    const r = await fetch(`${HUB}/api/site-feed`);
+    if (!r.ok) return;
+    const f = (await r.json()) as Feed;
+    if (f.hours?.length === 7) for (const h of f.hours) WEEK[h.dow] = fromHub(h.windows ?? []);
+    if (Array.isArray(f.special_hours)) specials = f.special_hours.map(s => {
+      const own = SPECIALS.find(x => x.date === s.date);
+      // Open with no times set in the Hub: the owner's flyer if it names some, or else a normal day.
+      const win = s.closed ? null : fromHub(s.windows ?? []) ?? own?.win ?? WEEK[dow(s.date)];
+      return { date: s.date, win, label: own?.label ?? "" };
+    }).filter(s => !s.win || span(s.win) !== span(WEEK[dow(s.date)]));
+    const most = f.booking?.max_party_online;
+    if (most && most > 0) partyLimit(most);
     // Events the owners publish in the Hub join the list, soonest first.
     const list = $("[data-coming]"), have = new Set($$("h3", list ?? document.body).map(h => h.textContent!.toLowerCase()));
     for (const ev of (f.events ?? []).filter(x => x.title && x.date >= now().iso && !have.has(x.title.toLowerCase()))) {
@@ -128,7 +137,27 @@ idle(async () => {
     }
     paintHours();
   } catch { /* the hours built into the page still stand */ }
-});
+}
+// The largest party that can book online, wherever the page offers a headcount.
+function partyLimit(most: number) {
+  $$("[data-most]").forEach(e => (e.textContent = String(most)));
+  $$<HTMLSelectElement>("#card-party").forEach(sel => {
+    while (sel.options.length > most) sel.remove(sel.options.length - 1);
+    for (let n = sel.options.length + 1; n <= most; n++) sel.add(new Option(`${n} people`, String(n)));
+  });
+  const box = $("[data-count]");
+  if (!box) return;
+  const had = $<HTMLInputElement>("input:checked", box);
+  while (box.children.length > most) box.lastElementChild!.remove();
+  for (let n = box.children.length + 1; n <= most; n++) {
+    const l = box.firstElementChild!.cloneNode(true) as HTMLElement, i = $<HTMLInputElement>("input", l)!;
+    i.value = String(n); i.checked = false; $("span", l)!.textContent = String(n); box.append(l);
+  }
+  if (had && !had.isConnected) { const last = $<HTMLInputElement>("label:last-child input", box)!; last.checked = true; last.dispatchEvent(new Event("change", { bubbles: true })); }
+}
+idle(readHub);
+// Back on a page that's been sitting open: read the Hub again.
+document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - asked > 60_000) readHub(); });
 
 /* ---------- The family table: pick a person, their dish is served ---------- */
 const dish = $("[data-dish]");
@@ -352,36 +381,51 @@ if (book) {
   if (/^\d{4}-\d\d-\d\d$/.test(wantDate) && wantDate >= today) date.value = wantDate;
   // Always balanced around the middle of the table, whatever the headcount.
   const sides = [[], [2], [1, 3], [1, 2, 3], [0, 1, 3, 4], [0, 1, 2, 3, 4]];
-  const lay = () => { const n = party(), on = [...sides[Math.ceil(n / 2)], ...sides[Math.floor(n / 2)].map(s => s + 5)]; mini.forEach((m, i) => m.classList.toggle("in", on.includes(i))); };
+  const lay = () => { const n = Math.min(party(), 10), on = [...sides[Math.ceil(n / 2)], ...sides[Math.floor(n / 2)].map(s => s + 5)]; mini.forEach((m, i) => m.classList.toggle("in", on.includes(i))); };
   const pretty = (t: string) => { const m = mins(t), h = Math.floor(m / 60) % 12 || 12; return `${h}:${String(m % 60).padStart(2, "0")}`; };
-  let run = 0;
-  async function load() {
+  let run = 0, offered = "";
+  // Every time on the page comes from the Hub, for this day and this many people.
+  // quiet: the same day again, to catch times that were taken or opened since.
+  async function load(quiet = false) {
     lay();
     const id = ++run, d = date.value, keep = new FormData(book!).get("time");
-    times.replaceChildren(); times.style.minHeight = d ? "164px" : ""; // room for the times, so the form holds still
+    if (!quiet) { offered = ""; times.replaceChildren(); times.style.minHeight = d ? "164px" : ""; } // room for the times, so the form holds still
     if (!d) { note.textContent = "Pick a day to see open times."; return; }
     const shut = specials.find(s => s.date === d && !s.win);
-    if (shut) { times.style.minHeight = ""; note.textContent = `We’re closed ${longDate(d)}${shut.label ? ` for ${shut.label}` : ""}. Try another day.`; return; }
-    note.textContent = "Checking the book.";
+    if (!quiet) note.textContent = "Checking the book.";
     try {
       const r = await fetch(`${HUB}/api/availability?date=${d}&party=${party()}`);
       const j = (await r.json()) as { slots?: Slot[]; error?: string };
       if (id !== run) return;
+      if (!r.ok && !j.error) throw 0;
       const open = (j.slots ?? []).filter(s => s.open);
-      if (!open.length) { times.style.minHeight = ""; note.textContent = `${j.error ?? "No open tables that day."} You can also call ${BOOK}.`; return; }
-      note.textContent = `Open times for ${longDate(d)}, all PM.`;
+      const list = open.map(s => s.time).join();
+      if (quiet && list === offered) return;
+      offered = list;
+      if (!open.length) {
+        times.replaceChildren(); times.style.minHeight = "";
+        note.textContent = shut ? `We’re closed ${longDate(d)}${shut.label ? ` for ${shut.label}` : ""}. Try another day.`
+          : /call/i.test(j.error ?? "") ? `${j.error} ${BOOK}.`.replace(/\. \(/, ": (") : `${j.error ?? "No open tables that day."} You can also call ${BOOK}.`;
+        return;
+      }
+      const pm = open.every(s => mins(s.time) >= 720), gone = quiet && keep && !open.some(s => s.time === keep);
+      note.textContent = `${gone ? `${pretty(String(keep))} was just taken. ` : ""}Open times for ${longDate(d)}${pm ? ", all PM" : ""}.`;
       times.replaceChildren(...open.map(s => {
         const l = document.createElement("label"), i = document.createElement("input"), t = document.createElement("span");
-        i.type = "radio"; i.name = "time"; i.value = s.time; i.required = true; i.checked = s.time === keep; t.textContent = pretty(s.time);
+        i.type = "radio"; i.name = "time"; i.value = s.time; i.required = true; i.checked = s.time === keep; t.textContent = pretty(s.time) + (pm ? "" : mins(s.time) < 720 ? " AM" : " PM");
         l.append(i, t);
         return l;
       }));
     } catch {
-      if (id === run) times.style.minHeight = "", note.textContent = `We couldn’t check the book just now. Please call ${BOOK} and we’ll set you up.`;
+      if (id === run && !quiet) times.style.minHeight = "", note.textContent = `We couldn’t check the book just now. Please call ${BOOK} and we’ll set you up.`;
     }
   }
-  $$<HTMLInputElement>("input[name=party]", book).forEach(i => i.addEventListener("change", load));
-  date.addEventListener("change", load);
+  book.addEventListener("change", e => { if ((e.target as HTMLInputElement).name === "party") load(); });
+  date.addEventListener("change", () => load());
+  // The book moves while people type: look again every minute, and on coming back to the page.
+  const again = () => { if (!document.hidden && date.value && book.isConnected && !book.hidden) load(true); };
+  setInterval(again, 60_000);
+  document.addEventListener("visibilitychange", again);
   $<HTMLInputElement>("#f-name", book)!.addEventListener("input", e => setName((e.target as HTMLInputElement).value));
   load();
   book.addEventListener("submit", async ev => {

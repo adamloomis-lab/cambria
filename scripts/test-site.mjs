@@ -123,6 +123,40 @@ const jobs = {
     ok("sends what the hub expects", body.party === 3 && body.time === "16:00" && body.date === day(9) && body.website === "", JSON.stringify(body));
     await c.close();
   },
+  async "the hub is in charge"() {
+    // The owners change things in the Hub. Nobody touches the site.
+    const w = (open, close) => [{ open, close }];
+    const hours = [w("10:00", "15:00"), w("17:00", "22:00"), w("16:00", "21:00"), w("16:00", "21:00"), w("16:00", "21:00"), [{ open: "11:00", close: "14:00" }, { open: "16:00", close: "21:00" }], w("12:00", "21:00")].map((windows, dow) => ({ dow, windows }));
+    const feed = { hours, special_hours: [{ date: "2026-12-25", closed: true, windows: [], reason: "" }, { date: "2026-12-27", closed: true, windows: [], reason: "" }], booking: { max_party_online: 6 } };
+    const slot = (time, open = true) => ({ time, open });
+    const { p, c, net } = await open("/contact/", { when: "2026-12-25T15:00:00Z", feed });
+    await p.waitForTimeout(1500);
+    const row = d => p.textContent(`[data-dow="${d}"] td`);
+    ok("new weekly hours show", (await row(1)) === "5 to 10", await row(1));
+    ok("a day reopened in the hub is open on the site", (await row(6)) === "Noon to 9", await row(6));
+    net.feed = feed; net.avail = { slots: [slot("11:30"), slot("16:00"), slot("16:15", false)] };
+    await p.goto(BASE + "/reservations/?party=8&date=2026-12-26"); await p.waitForSelector("[data-times] label"); await p.waitForTimeout(1500);
+    const times = () => p.$$eval("[data-times] label", l => l.map(e => e.textContent).join());
+    ok("a built-in closure never blocks a day the hub opened", (await times()) === "11:30 AM,4:00 PM", await times());
+    ok("party limit follows the hub", (await p.locator(".count label").count()) === 6 && (await p.textContent("[data-most]")) === "6" && (await p.isChecked('input[name=party][value="6"]')));
+    await p.locator("[data-times] label", { hasText: "4:00" }).click();
+    net.avail = { slots: [slot("16:00"), slot("16:15"), slot("16:30")] };
+    const look = () => p.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    await look(); await p.waitForTimeout(500);
+    ok("times refresh by themselves and keep the pick", (await times()) === "4:00,4:15,4:30" && (await p.isChecked('input[name=time][value="16:00"]')), await times());
+    net.avail = { slots: [slot("16:15"), slot("16:30")] }; await look(); await p.waitForTimeout(500);
+    ok("a pick that was just taken is explained", (await p.textContent("[data-times-note]")).startsWith("4:00 was just taken."));
+    net.avail = null; await look(); await p.waitForTimeout(500);
+    ok("a dropped connection leaves the times alone", (await times()) === "4:15,4:30");
+    await c.close();
+  },
+  async "built-in hours still match the hub"() {
+    const f = await (await fetch("https://hub.cambriasbistro.com/api/site-feed")).json();
+    const { p, c } = await open("/contact/", { when: "2027-01-12T17:00:00Z", feed: {} });
+    const m = t => { const h = +t.slice(0, 2), k = h % 12 || 12; return (h === 12 && t.slice(3) === "00" ? "Noon" : `${k}${t.slice(3) === "00" ? "" : `:${t.slice(3)}`}`); };
+    for (const h of f.hours) { const want = h.windows.map(x => `${m(x.open)} to ${m(x.close)}`).join(", ") || "Closed", got = (await p.textContent(`[data-dow="${h.dow}"] td`)).replace("Today: ", ""); ok(`hours match the hub, day ${h.dow}`, got.toLowerCase() === want.toLowerCase(), `${got} / ${want}`); }
+    await c.close();
+  },
   async "booking when it goes wrong"() {
     const { p, c, net, errors } = await open("/reservations/");
     net.avail = null;

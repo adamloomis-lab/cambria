@@ -1,6 +1,6 @@
 // Opening hours and the restaurant's own clock. "Now" is always Wadsworth time,
 // wherever the visitor is.
-export type Win = { open: number; close: number }; // minutes since midnight
+export type Win = { open: number; close: number; parts?: Win[] }; // minutes since midnight; parts only when a day closes in the middle
 export type Special = { date: string; win: Win | null; label: string };
 
 export const WEEK: (Win | null)[] = [
@@ -49,7 +49,17 @@ export const clock = (m: number) => {
   const h = Math.floor(m / 60) % 12 || 12;
   return `${h}${m % 60 ? `:${String(m % 60).padStart(2, "0")}` : ""}`;
 };
-export const span = (w: Win | null) => (w ? `${clock(w.open).replace("noon", "Noon")} to ${clock(w.close)}` : "Closed");
+export const span = (w: Win | null): string =>
+  !w ? "Closed" : w.parts ? w.parts.map(span).join(", ") : `${clock(w.open).replace("noon", "Noon")} to ${clock(w.close)}`;
+
+// The Hub keeps hours as a list of windows, "HH:MM" to "HH:MM".
+export type HubWindow = { open: string; close: string };
+export const mins = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+export function fromHub(windows: HubWindow[]): Win | null {
+  const p = windows.map(w => ({ open: mins(w.open), close: mins(w.close) })).sort((a, b) => a.open - b.open);
+  if (!p.length) return null;
+  return { open: p[0].open, close: p[p.length - 1].close, ...(p.length > 1 && { parts: p }) };
+}
 
 export const winFor = (iso: string, specials: Special[]): Win | null => {
   const s = specials.find(x => x.date === iso);
@@ -67,15 +77,16 @@ export function nextOpen(iso: string, specials: Special[]) {
 // One plain sentence about right now.
 export function statusLine(specials: Special[], at = new Date()): { open: boolean; text: string } {
   const { iso, min } = now(at);
-  const w = winFor(iso, specials);
+  const day = winFor(iso, specials);
+  const w = day?.parts?.find(p => min < p.close) ?? day;
   if (w && min >= w.open && min < w.close)
     return { open: true, text: w.close - min <= 45 ? `Open now, closing at ${clock(w.close)}` : `Open now until ${clock(w.close)}` };
   if (w && min < w.open) return { open: false, text: `Opening today at ${clock(w.open)}` };
   const n = nextOpen(iso, specials);
   if (!n) return { open: false, text: "Closed right now" };
-  const day = n.days === 1 ? "tomorrow" : n.days < 7 ? DAYS[dow(n.iso)] : longDate(n.iso);
+  const when = n.days === 1 ? "tomorrow" : n.days < 7 ? DAYS[dow(n.iso)] : longDate(n.iso);
   const sp = specials.find(s => s.date === iso && !s.win);
-  return { open: false, text: `${sp?.label ? `Closed for ${sp.label}` : "Closed now"}. Back ${day} at ${clock(n.win.open)}` };
+  return { open: false, text: `${sp?.label ? `Closed for ${sp.label}` : "Closed now"}. Back ${when} at ${clock(n.win.open)}` };
 }
 
 // A closure that's on now or starts within the next week, for the strip at the top.
